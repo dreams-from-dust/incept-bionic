@@ -1,32 +1,39 @@
-window.speechSynthesis.cancel(); // Stop any pending speech immediately on load
+// Add this to the very top of dashboard.js and history.js
+(function protectRoute() {
+    const token = localStorage.getItem('token');
+    if (!token) {
+        // No token found? Redirect to login
+        window.location.href = 'index.html'; 
+    }
+})();
 
-// Stop voice when the user closes the tab or refreshes
+window.speechSynthesis.cancel(); 
+
 window.addEventListener('beforeunload', () => {
     window.speechSynthesis.cancel();
 });
-// Load and display bionic memories
+
 async function loadHistory() {
     const list = document.getElementById('historyList');
     if (!list) return;
     list.innerHTML = "<p style='color:#00d2ff'>Accessing Bionic Memories...</p>";
 
     try {
-        const res = await fetch('http://localhost:5000/api/auth/me', {
-            headers: { 'x-auth-token': localStorage.getItem('token') }
+        // FIXED: Removed localhost and used relative path
+        const res = await fetch('/api/auth/me', {
+            headers: { 
+                'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                'Content-Type': 'application/json'
+            }
         });
+        
         const data = await res.json();
 
         if (res.ok && data.saveSummaries) {
             list.innerHTML = "";
             
-            // We reverse to show newest memories at the top
-            // Using reverse() only if the backend doesn't already unshift
             data.saveSummaries.forEach((item, i) => {
-                
-                // Safety check: ensure we don't display empty cards
                 const content = item.content || "No content found for this memory.";
-                
-                // FIX: Clean up AI asterisks and turn them into bionic bullets
                 const formattedText = content.replace(/\*/g, '<br>• ');
 
                 const card = document.createElement('div');
@@ -51,19 +58,20 @@ async function loadHistory() {
                 `;
                 list.appendChild(card);
             });
+        } else {
+             list.innerHTML = "<p style='color:#ff4444'>No memories found in the neural link.</p>";
         }
     } catch (e) { 
+        console.error("Sync Error:", e);
         list.innerHTML = "<p style='color:#ff4444'>Failed to sync memories. Check your connection.</p>"; 
     }
 }
 
-// FIX: Stops audio when navigating away
 function goBackToHub() {
-    window.speechSynthesis.cancel(); // Forces immediate silence
+    window.speechSynthesis.cancel(); 
     window.location.href = 'dashboard.html';
 }
 
-// Logic to read the summary text using browser TTS
 function readAloud(i) {
     const text = document.getElementById(`text-${i}`).innerText;
     window.speechSynthesis.cancel(); 
@@ -72,25 +80,28 @@ function readAloud(i) {
     window.speechSynthesis.speak(utterance);
 }
 
-// Delete a specific entry
 async function deleteMemory(id) {
     if (!confirm("Delete this memory?")) return;
-    const res = await fetch(`http://localhost:5000/api/data/history/${id}`, {
+    // FIXED: Removed localhost
+    const res = await fetch(`/api/data/history/${id}`, {
         method: 'DELETE',
-        headers: { 'x-auth-token': localStorage.getItem('token') }
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
     });
     if (res.ok) loadHistory();
 }
 
-// Wipe all history
 async function clearAllHistory() {
     if (!confirm("This will erase ALL memories. Proceed?")) return;
-    const res = await fetch('http://localhost:5000/api/data/clear-history', {
+    // FIXED: Removed localhost
+    const res = await fetch('/api/data/clear-history', {
         method: 'DELETE',
-        headers: { 'x-auth-token': localStorage.getItem('token') }
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
     });
     if (res.ok) {
         window.speechSynthesis.cancel();
         loadHistory();
     }
 }
+
+// Ensure history loads when page opens
+loadHistory();

@@ -1,3 +1,12 @@
+// Add this to the very top of dashboard.js and history.js
+(function protectRoute() {
+    const token = localStorage.getItem('token');
+    if (!token) {
+        // No token found? Redirect to login
+        window.location.href = 'index.html'; 
+    }
+})();
+
 window.speechSynthesis.cancel(); // Stop any pending speech immediately on load
 
 // Stop voice when the user closes the tab or refreshes
@@ -17,9 +26,11 @@ if ('serviceWorker' in navigator) {
             });
     });
 } 
-// --- CONFIGURATION ---
 
-const DEV_MODE = true; // Toggle to false to use the actual Backend API
+// --- CONFIGURATION ---
+// CHANGED: Set to false for Vercel deployment
+const DEV_MODE = false; 
+
 let activeRecognition = null;
 let activeStream = null;
 let visionInterval = null;
@@ -28,7 +39,6 @@ let isListening = false;
 /**
  * Initializes the dashboard and checks for device features
  */
-
 function initDashboard() {
     const name = localStorage.getItem('userName');
     if (name) {
@@ -53,7 +63,6 @@ function stopAllSensors() {
 /**
  * Mobile-Only Haptic Pulse Logic
  */
-
 function checkDeviceFeatures() {
     const hapticBtn = document.getElementById('hapticPulseBtn');
     const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
@@ -68,9 +77,8 @@ function checkDeviceFeatures() {
 }
 
 /**
- * Universal History Saver for Vision and Audio
+ * Universal History Saver for Vision and Audio (Local Backup)
  */
-
 function saveToHistory(rawText, summary) {
     const history = JSON.parse(localStorage.getItem('bionicHistory') || '[]');
     const newEntry = {
@@ -82,23 +90,19 @@ function saveToHistory(rawText, summary) {
 
     history.unshift(newEntry);
     localStorage.setItem('bionicHistory', JSON.stringify(history));
-    console.log("System: Entry archived in Memory Bank.");
-
+    console.log("System: Entry archived in local Memory Bank.");
 }
 
 function renderSummaryUI(summaryHtml) {
     const logs = document.getElementById('audioLogs');
     const summarizeBtn = document.getElementById('summarizeBtn');
 
-    // 1. Capture the transcript before overwriting HTML
     const originalTranscript = logs.innerText;
 
-    // 2. Remove height restrictions for expansion
     logs.style.height = "auto";
     logs.style.maxHeight = "none";
     logs.style.overflow = "visible";
 
-    // 3. Rebuild UI using your CSS classes (No conflicting inline line-heights)
     logs.innerHTML = `
         <div class="raw-transcript-label">> RAW_TRANSCRIPT</div>
         <div style="color: #888; margin-bottom: 15px; font-family: monospace; font-size: 0.8rem; padding: 0 5px;">
@@ -112,7 +116,6 @@ function renderSummaryUI(summaryHtml) {
         </div>
     `;
 
-    // 4. Update Button
     summarizeBtn.innerHTML = '<i class="fas fa-history"></i> Access Memory Bank';
     summarizeBtn.className = "btn-secondary btn-ai";
     summarizeBtn.style.display = "flex";
@@ -123,7 +126,6 @@ function renderSummaryUI(summaryHtml) {
 /*
  AI SYNC LOGIC: Handles Dev Mode vs Production API
  */
-
 async function saveAndSummarize() {
     const logs = document.getElementById('audioLogs');
     const transcript = logs.innerText;
@@ -153,11 +155,13 @@ async function saveAndSummarize() {
     summarizeBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> API SYNCING...';
 
     try {
-        const response = await fetch('http://localhost:5000/api/data/summarize', {
+        // CHANGED: Use relative path for Vercel deployment
+        const response = await fetch('/api/data/summarize', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'x-auth-token': localStorage.getItem('token')
+                // CHANGED: Using Standard Authorization header
+                'Authorization': `Bearer ${localStorage.getItem('token')}`
             },
             body: JSON.stringify({
                 transcript: transcript,
@@ -165,18 +169,15 @@ async function saveAndSummarize() {
             })
         });
 
-        // Handle Quota/Rate Limit Error (429)
         if (response.status === 429) {
             summarizeBtn.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Quota Full';
             summarizeBtn.disabled = false;
-            
-            // Inject error message into the logs area without breaking the layout
             const errorDiv = document.createElement('div');
             errorDiv.style.color = "#ff4444";
             errorDiv.style.marginTop = "10px";
             errorDiv.style.fontSize = "0.8rem";
             errorDiv.style.fontFamily = "monospace";
-            errorDiv.innerHTML = `[SYSTEM ERROR]: API Quota Exceeded. Please wait 60s before retrying.`;
+            errorDiv.innerHTML = `[SYSTEM ERROR]: API Quota Exceeded. Please wait 60s.`;
             logs.appendChild(errorDiv);
             return;
         }
@@ -186,12 +187,12 @@ async function saveAndSummarize() {
         if (response.ok && data.summary) {
             const formattedSummary = data.summary.replace(/\*/g, '<br>• ');
             renderSummaryUI(formattedSummary);
-            saveToHistory(transcript, formattedSummary);
+            saveToHistory(transcript, formattedSummary); // Backup to local
             if ("vibrate" in navigator) navigator.vibrate([200, 100, 200]);
         } else {
             summarizeBtn.innerHTML = '<i class="fas fa-magic"></i> Retry Sync';
             summarizeBtn.disabled = false;
-            alert("Sync Failed: " + (data.message || "Unknown Error"));
+            alert("Sync Failed: " + (data.msg || "Unknown Error"));
         }
     } catch (err) {
         alert("Link Interrupted: " + err.message);
@@ -199,6 +200,8 @@ async function saveAndSummarize() {
         summarizeBtn.innerHTML = '<i class="fas fa-magic"></i> Retry Sync';
     }
 }
+
+// ... Rest of the functions (loadVisionModule, activateFeature, etc.) remain the same ...
 
 /*
   MODULE: VISION (Incept-Sight)

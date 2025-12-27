@@ -40,4 +40,22 @@ router.post('/summarize', auth, async (req, res) => {
     }
 });
 
+
+// GET user history (This is what history.html needs!)
+router.get('/history', auth, async (req, res) => {
+    try {
+        // Find the user by ID and only return the saveSummaries array
+        const user = await User.findById(req.user.id).select('saveSummaries');
+        
+        if (!user) {
+            return res.status(404).json({ msg: "User not found" });
+        }
+
+        res.json(user.saveSummaries); // Send the memories back to the frontend
+    } catch (err) {
+        console.error("Fetch Error:", err.message);
+        res.status(500).json({ msg: "Failed to retrieve neural history." });
+    }
+}); 
+
 module.exports = router;

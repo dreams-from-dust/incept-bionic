@@ -6,8 +6,6 @@ function toggleAuth() {
     document.getElementById('name').style.display = isLogin ? 'none' : 'block';
     document.getElementById('name').required = !isLogin;
 
-    // Removed the line that tried to hide/show accessibilityMode dropdown
-
     document.getElementById('submitBtn').innerText = isLogin ? "Sign In" : "Initialize Incept";
     document.getElementById('toggleLink').innerText = isLogin ? "New here? Create Account" : "Already have an account? Sign In";
 }
@@ -15,12 +13,13 @@ function toggleAuth() {
 // PWA Service Worker Registration
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js')
+        // FIXED: Using root relative path for broader scope
+        navigator.serviceWorker.register('/sw.js')
             .then(registration => {
-                console.log('Incept Bionic: Service Worker registered with scope:', registration.scope);
+                console.log('Incept Bionic: Service Worker registered');
             })
             .catch(error => {
-                console.error('Incept Bionic: Service Worker registration failed:', error);
+                console.error('Incept Bionic: SW registration failed:', error);
             });
     });
 }
@@ -36,13 +35,12 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
 
     if (!isLogin) {
         formData.name = document.getElementById('name').value;
-        // Automatically assign 'Universal' since modes are removed
         formData.accessibilityMode = "Universal";
     }
 
     try {
-        // This dynamic URL works on BOTH localhost and Vercel automatically
-        const response = await fetch(`${window.location.origin}${endpoint}`, {
+        // FIXED: Simplified to relative path for better Vercel routing
+        const response = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(formData)
@@ -52,17 +50,20 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
 
         if (response.ok) {
             localStorage.setItem('token', data.token);
-            localStorage.setItem('userName', data.user.name);
-            // We set a fixed mode for UI consistency
+            // Handling potential undefined name during login
+            const displayName = data.user.name || "Bionic User";
+            localStorage.setItem('userName', displayName);
             localStorage.setItem('userMode', 'Universal');
 
+            document.getElementById('message').style.color = "#00d2ff";
             document.getElementById('message').innerText = "Access Granted! Connecting Hub...";
             setTimeout(() => { window.location.href = 'dashboard.html'; }, 1500);
         } else {
+            document.getElementById('message').style.color = "#ff4444";
             document.getElementById('message').innerText = data.msg || "Authentication Failed";
         }
     } catch (err) {
         console.error("Connection Error:", err);
-        document.getElementById('message').innerText = "Server connection failed.";
+        document.getElementById('message').innerText = "Neural Link: Server connection failed.";
     }
 });
