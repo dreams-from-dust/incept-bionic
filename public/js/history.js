@@ -93,17 +93,5 @@ function clearAllHistory() {
     }
 }
 
-function executeClear() {
-    fetch('/api/data/clear-history', {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-    }).then(res => {
-        if (res.ok) {
-            window.speechSynthesis.cancel();
-            loadHistory();
-        }
-    });
-}
-
 // Ensure history loads when page opens
 loadHistory();
