@@ -8,16 +8,13 @@ module.exports = function (req, res, next) {
     }
 
     try {
-        const token = authHeader.split(' ')[1];
+        const token = authHeader.split(' ')[1]; // Get token after the space
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        console.log("Secret Check:", process.env.JWT_SECRET ? "EXISTS" : "MISSING");
-        // This MUST match the payload structure in routes/auth.js
+        
+        // This must match the payload { user: { id: ... } } in your routes
         req.user = decoded.user; 
         next();
     } catch (err) {
-        console.error("JWT Error:", err.message);
         res.status(401).json({ msg: 'Token is not valid' });
     }
 };
-
-console.log("Secret Check:", process.env.JWT_SECRET ? "EXISTS" : "MISSING");

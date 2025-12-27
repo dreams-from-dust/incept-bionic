@@ -13,57 +13,39 @@ window.addEventListener('beforeunload', () => {
     window.speechSynthesis.cancel();
 });
 
-async function loadHistory() {
-    const list = document.getElementById('historyList');
-    if (!list) return;
-    list.innerHTML = "<p style='color:#00d2ff'>Accessing Bionic Memories...</p>";
+// Change /api/auth/me to /api/data/history
+const res = await fetch('/api/data/history', { 
+    headers: { 
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+        'Content-Type': 'application/json'
+    }
+});
 
-    try {
-        // FIXED: Removed localhost and used relative path
-        const res = await fetch('/api/auth/me', {
-            headers: { 
-                'Authorization': `Bearer ${localStorage.getItem('token')}`,
-                'Content-Type': 'application/json'
-            }
-        });
-        
-        const data = await res.json();
+const data = await res.json();
 
-        if (res.ok && data.saveSummaries) {
-            list.innerHTML = "";
-            
-            data.saveSummaries.forEach((item, i) => {
-                const content = item.content || "No content found for this memory.";
+// Change 'if (res.ok && data.saveSummaries)' to this:
+if (res.ok && Array.isArray(data)) {
+    list.innerHTML = "";
+    data.forEach((item, i) => {
+        // ... the rest of your card rendering code ...
+                const content = item.content || "No content found.";
                 const formattedText = content.replace(/\*/g, '<br>• ');
-
                 const card = document.createElement('div');
                 card.className = "glass-panel";
-                card.style.textAlign = "left"; 
-                card.style.marginBottom = "20px";
-                card.style.borderLeft = "4px solid #00d2ff";
-
                 card.innerHTML = `
-                    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:10px;">
-                        <strong style="color:#00d2ff; font-size:1.1rem;">${item.title}</strong>
-                        <button class="btn-danger" onclick="deleteMemory('${item._id}')" style="padding:5px 10px; font-size:0.8rem;">
-                            <i class="fas fa-trash"></i>
-                        </button>
+                    <div style="display:flex; justify-content:space-between;">
+                        <strong style="color:#00d2ff;">${item.title}</strong>
+                        <button class="btn-danger" onclick="deleteMemory('${item._id}')"><i class="fas fa-trash"></i></button>
                     </div>
-                    <div class="summary-text" id="text-${i}" style="margin: 15px 0; color: #fff; line-height: 1.6; font-size:1rem;">
-                        ${formattedText}
-                    </div>
-                    <button class="btn-primary" onclick="readAloud(${i})" style="width:100%; text-transform:uppercase; letter-spacing:1px;">
-                        <i class="fas fa-volume-up"></i> Read Summary
-                    </button>
-                `;
+                    <div class="summary-text" id="text-${i}">${formattedText}</div>
+                    <button class="btn-primary" onclick="readAloud(${i})">Read Summary</button>`;
                 list.appendChild(card);
             });
         } else {
-             list.innerHTML = "<p style='color:#ff4444'>No memories found in the neural link.</p>";
+             list.innerHTML = "<p style='color:#ff4444'>No memories found.</p>";
         }
     } catch (e) { 
-        console.error("Sync Error:", e);
-        list.innerHTML = "<p style='color:#ff4444'>Failed to sync memories. Check your connection.</p>"; 
+        list.innerHTML = "<p style='color:#ff4444'>Sync Error. Check Neural Link.</p>"; 
     }
 }
 
