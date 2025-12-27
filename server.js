@@ -17,7 +17,7 @@ mongoose.connect(dbURI)
 app.use(express.json());
 app.use(cors());
 
-// 3. STATIC FILES (CSS, JS, Images) - MUST BE ABOVE ROUTES
+// 3. STATIC FILES (CSS, JS, Images)
 app.use(express.static(path.join(__dirname, 'public')));
 
 // 4. API ROUTES
@@ -25,15 +25,19 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/data', require('./routes/data'));
 
 // 5. THE "NOT FOUND" & FRONTEND ROUTING
-// Specific route for auth.html
 app.get('/auth.html', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'auth.html'));
 });
 
-// STABLE CATCH-ALL: This method is safer for Vercel/Express routing
 app.use((req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
+// IMPORTANT: PORT must be handled this way for Vercel
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Incept Server active on port: ${PORT}`));
+if (process.env.NODE_ENV !== 'production') {
+    app.listen(PORT, () => console.log(`Incept Server active on port: ${PORT}`));
+}
+
+// THE MISSING PIECE: Export for Vercel
+module.exports = app;
