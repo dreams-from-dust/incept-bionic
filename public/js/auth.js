@@ -17,7 +17,7 @@ function toggleAuth() {
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js')
-            .then(reg => console.log('Incept Bionic: SW registered with scope:', reg.scope))
+            .then(reg => console.log('Incept Bionic: SW registered'))
             .catch(err => console.error('SW failed:', err));
     });
 }
@@ -38,7 +38,7 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
 
     if (!isLogin) {
         formData.name = document.getElementById('name').value;
-        formData.accessibilityMode = "Universal"; // Default bionic mode
+        formData.accessibilityMode = "Universal"; 
     }
 
     try {
@@ -54,7 +54,7 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
             // CRITICAL: Clear old storage first to avoid 401 token conflicts
             localStorage.clear();
 
-            // Save the new valid token
+            // Save the new valid token (Clean format)
             localStorage.setItem('token', data.token);
             localStorage.setItem('userName', data.user?.name || "Bionic User");
             localStorage.setItem('userMode', 'Universal');
@@ -67,7 +67,6 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
             // Redirect to the dashboard
             setTimeout(() => { window.location.href = 'dashboard.html'; }, 1500);
         } else {
-            // Error handling for 401 or 500 status codes
             const msg = document.getElementById('message');
             msg.style.color = "#ff4444";
             msg.innerText = data.msg || "Authentication Failed";
