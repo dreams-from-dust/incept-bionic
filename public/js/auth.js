@@ -1,5 +1,8 @@
 let isLogin = false;
 
+/**
+ * Toggles between Sign In and Sign Up modes
+ */
 function toggleAuth() {
     isLogin = !isLogin;
     document.getElementById('formTitle').innerText = isLogin ? "INCEPT LOGIN" : "INCEPT SIGNUP";
@@ -10,16 +13,22 @@ function toggleAuth() {
     document.getElementById('toggleLink').innerText = isLogin ? "New here? Create Account" : "Already have an account? Sign In";
 }
 
+// PWA Service Worker Registration
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js')
-            .then(reg => console.log('Incept Bionic: SW registered'))
+            .then(reg => console.log('Incept Bionic: SW registered with scope:', reg.scope))
             .catch(err => console.error('SW failed:', err));
     });
 }
 
+/**
+ * Form Submission Logic
+ */
 document.getElementById('authForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    
+    // Use relative paths for Vercel compatibility
     const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
 
     const formData = {
@@ -29,7 +38,7 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
 
     if (!isLogin) {
         formData.name = document.getElementById('name').value;
-        formData.accessibilityMode = "Universal";
+        formData.accessibilityMode = "Universal"; // Default bionic mode
     }
 
     try {
@@ -42,19 +51,29 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
         const data = await response.json();
 
         if (response.ok) {
-            // Save token for dashboard and history access
+            // CRITICAL: Clear old storage first to avoid 401 token conflicts
+            localStorage.clear();
+
+            // Save the new valid token
             localStorage.setItem('token', data.token);
             localStorage.setItem('userName', data.user?.name || "Bionic User");
             localStorage.setItem('userMode', 'Universal');
 
-            document.getElementById('message').style.color = "#00d2ff";
-            document.getElementById('message').innerText = "Access Granted! Connecting Hub...";
+            // Success Feedback
+            const msg = document.getElementById('message');
+            msg.style.color = "#00d2ff";
+            msg.innerText = "Access Granted! Connecting Hub...";
+            
+            // Redirect to the dashboard
             setTimeout(() => { window.location.href = 'dashboard.html'; }, 1500);
         } else {
-            document.getElementById('message').style.color = "#ff4444";
-            document.getElementById('message').innerText = data.msg || "Authentication Failed";
+            // Error handling for 401 or 500 status codes
+            const msg = document.getElementById('message');
+            msg.style.color = "#ff4444";
+            msg.innerText = data.msg || "Authentication Failed";
         }
     } catch (err) {
+        console.error("Neural Link Error:", err);
         document.getElementById('message').innerText = "Neural Link: Server connection failed.";
     }
 });
