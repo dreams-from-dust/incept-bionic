@@ -1,0 +1,7 @@
+Node.js (v14.x or higher)
+npm (v6.x or higher)
+Express.js (Backend Framework)
+Body-Parser (Middleware)
+Cors (Cross-Origin Resource Sharing)
+Dotenv (Environment Variable Management)
+Browser Support: Chrome/Edge/Safari (for Web Speech API & Camera access)

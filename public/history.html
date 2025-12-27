@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Incept | Your History</title>
+    <link rel="stylesheet" href="css/style.css?v=1.1">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .history-grid { display: grid; gap: 20px; padding: 20px; }
+        .glass-panel { background: rgba(255, 255, 255, 0.05); border-left: 4px solid #00d2ff; padding: 20px; border-radius: 10px; margin-bottom: 15px; }
+        .summary-text { white-space: pre-line; line-height: 1.6; color: #fff; margin: 15px 0; }
+        .btn-danger { background: rgba(255, 68, 68, 0.2); border: 1px solid #ff4444; color: #ff4444; padding: 10px; border-radius: 5px; cursor: pointer; }
+        .btn-danger:hover { background: #ff4444; color: white; }
+
+        /* FIX: Mobile adjustment for history page */
+        @media (max-width: 768px) {
+            .dashboard-container {
+                flex-direction: column;
+            }
+            
+            /* Make side-nav button visible at the top */
+            .side-nav {
+                width: 100%;
+                height: auto;
+                position: relative;
+                left: 0;
+                padding: 15px;
+                background: transparent;
+                display: flex;
+                flex-direction: row;
+                justify-content: space-between;
+                align-items: center;
+            }
+
+            .side-nav h2 { font-size: 1.2rem; margin: 0; }
+            
+            .side-nav button {
+                padding: 8px 12px;
+                font-size: 0.8rem;
+                background: rgba(0, 210, 255, 0.1);
+                border: 1px solid #00d2ff;
+                border-radius: 5px;
+                color: #00d2ff;
+            }
+
+            .main-content header {
+                flex-direction: column !important;
+                gap: 15px;
+                padding: 10px !important;
+                text-align: center;
+            }
+
+            .main-content h1 { font-size: 1.5rem; }
+
+            .history-grid { padding: 10px; }
+        }
+    </style>
+</head>
+<body onload="loadHistory()">
+    <div class="dashboard-container">
+        <nav class="side-nav">
+            <h2 style="color: #00d2ff;">INCEPT</h2>
+            <button onclick="window.location.href='dashboard.html'"><i class="fas fa-arrow-left"></i>Back to Hub</button>
+        </nav>
+
+        <main class="main-content">
+            <header style="display: flex; justify-content: space-between; align-items: center; padding: 20px;">
+                <h1 style="color: #00d2ff; margin: 0;">Bionic History</h1>
+                <button onclick="clearAllHistory()" class="btn-danger"><i class="fas fa-trash"></i> Clear History</button>
+            </header>
+
+            <div id="historyList" class="history-grid">
+                <p>Loading your history...</p>
+            </div>
+        </main>
+    </div>
+    <script src="js/history.js"></script>
+</body>
+</html>

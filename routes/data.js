@@ -1,0 +1,43 @@
+const express = require('express');
+const router = express.Router();
+const auth = require('../middleware/auth');
+const User = require('../models/User'); 
+const { summarizeTranscript } = require('../controllers/aiController');
+
+router.post('/summarize', auth, async (req, res) => {
+    try {
+        const { transcript, title } = req.body;
+        
+        if (!transcript || transcript.trim() === "") {
+            return res.status(400).json({ msg: "No neural data provided." });
+        }
+
+        const realSummary = await summarizeTranscript(transcript);
+
+        if (realSummary === "QUOTA_EXCEEDED") {
+            return res.status(429).json({ msg: "Neural Link Limit Reached. Please wait 60 seconds." });
+        }
+
+        if (!realSummary) {
+            return res.status(500).json({ msg: "AI failed to generate a summary." });
+        }
+
+        const user = await User.findById(req.user.id);
+        const newMemory = {
+            title: title || `Note ${new Date().toLocaleTimeString()}`,
+            content: realSummary, 
+            date: new Date()
+        };
+
+        user.saveSummaries.unshift(newMemory); 
+        await user.save();
+
+        return res.json({ success: true, summary: realSummary });
+
+    } catch (err) {
+        console.error("Backend Error:", err.message);
+        res.status(500).json({ msg: "Neural Link Sync failed." });
+    }
+});
+
+module.exports = router;

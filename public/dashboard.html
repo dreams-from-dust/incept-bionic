@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Incept Dashboard | Bionic Hub</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="css/style.css?v=1.1">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+    <style>
+        /* Existing Grid & Status Card Styles */
+        .system-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .status-card {
+            background: rgba(0, 210, 255, 0.05);
+            border: 1px solid rgba(0, 210, 255, 0.2);
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .status-card.large {
+            grid-column: span 2;
+        }
+
+        /* Neural Pulse Animation */
+        .neural-viz {
+            height: 100px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .pulse-ring {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            border: 2px solid #00d2ff;
+            border-radius: 50%;
+            animation: ripple 3s infinite;
+        }
+
+        .pulse-ring:nth-child(2) { animation-delay: 1.5s; }
+
+        @keyframes ripple {
+            0% { transform: scale(1); opacity: 0.8; }
+            100% { transform: scale(3); opacity: 0; }
+        }
+
+        /* Mobile Fix: Stack grid items and align text */
+        @media (max-width: 768px) {
+            .system-grid {
+                grid-template-columns: 1fr !important;
+                padding: 15px !important;
+            }
+            .status-card {
+                text-align: left !important; /* Better for readability on phones */
+            }
+        }
+        /* Utilities */
+        .blink-text { animation: terminalBlink 1.5s infinite; }
+        @keyframes terminalBlink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        #userInfo p { margin: 0; padding: 0; border: none; }
+    </style>
+</head>
+
+<body onload="initDashboard()">
+    <div class="dashboard-container">
+        
+        <nav class="side-nav" id="sideNav">
+            <div class="close-menu" onclick="toggleSidebar()">
+                <i class="fas fa-times"></i>
+            </div>
+
+            <h2 style="color: #00d2ff;">INCEPT</h2>
+            <div id="userInfo">
+                <p id="userName" style="font-weight: 600; font-size: 1.1rem; color: #fff;">Areej Fatima</p>
+                <p id="userEmail" style="font-size: 0.7rem; color: #00d2ff;"></p>
+            </div>
+            <hr style="border: 0.5px solid rgba(0,210,255,0.1); margin: 15px 0;">
+
+            <button onclick="activateFeature('audio')"><i class="fas fa-microphone"></i> PureVoice</button>
+            <button onclick="activateFeature('vision')"><i class="fas fa-eye"></i> Incept-Sight</button>
+            <button id="hapticPulseBtn" onclick="triggerVibration()"><i class="fas fa-bolt"></i> Haptic Pulse</button>
+            <button onclick="window.location.href='history.html'"><i class="fas fa-history"></i> History</button>
+            <button onclick="logout()" style="margin-top: auto;"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </nav>
+
+        <main class="main-content">
+            <header style="position: relative;">
+                <div class="mobile-menu-toggle" onclick="toggleSidebar()">
+                    <i class="fas fa-bars"></i>
+                </div>
+                <h1 style="color: #00d2ff; margin: 0; letter-spacing: 2px;">Bionic Hub</h1>
+                <p id="userGreeting" style="color: #888; margin: 5px 0 0 0; font-size: 0.9rem; min-height: 1.2em;"></p>
+            </header>
+
+            <div id="featurePanel" class="glass-panel">
+                <div id="displayArea">
+                    <div class="system-grid" id="statusGrid" style="background: #000; padding: 25px; border-radius: 20px;">
+
+                        <div class="status-card large">
+                            <h3 style="color:#00d2ff; font-size: 0.8rem; letter-spacing: 2px;">NEURAL CORE STATUS</h3>
+                            <div class="neural-viz">
+                                <div class="pulse-ring"></div>
+                                <div class="pulse-ring"></div>
+                                <i class="fas fa-brain" style="color:#00d2ff; font-size: 1.5rem; z-index: 2;"></i>
+                            </div>
+                            <p class="blink-text" style="font-size: 0.8rem; font-weight: bold; color: #00d2ff;">
+                                INTERFACE: ONLINE</p>
+                        </div>
+
+                        <div class="status-card" style="text-align: left; background: transparent; border: 1px solid rgba(0, 210, 255, 0.15);">
+                            <h4 style="color:#00d2ff; font-size: 0.7rem; letter-spacing: 2px;">SYSTEM MISSION</h4>
+                            <div style="line-height: 1.8; margin-top: 10px;">
+                                <p style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
+                                    <i class="fas fa-microchip" style="color: #00d2ff; width: 25px;"></i> Cognitive Persistence
+                                </p>
+                                <p style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
+                                    <i class="fas fa-eye" style="color: #00d2ff; width: 25px;"></i> Neural Synthesis
+                                </p>
+                                <p style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
+                                    <i class="fas fa-network-wired" style="color: #00d2ff; width: 25px;"></i> Data Retrieval
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="status-card" style="text-align: left; background: transparent; border: 1px solid rgba(0, 210, 255, 0.15);">
+                            <h4 style="color:#00d2ff; font-size: 0.7rem; letter-spacing: 2px;">LIVE ACTIVITY</h4>
+                            <div style="line-height: 1.8; margin-top: 10px;">
+                                <p style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
+                                    <i class="fas fa-satellite-dish" style="color: #00d2ff; width: 25px;"></i> Neural Link Stable
+                                </p>
+                                <p style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
+                                    <i class="fas fa-shield-alt" style="color: #00d2ff; width: 25px;"></i> Encryption Active
+                                </p>
+                                <p style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
+                                    <i class="fas fa-terminal" style="color: #00d2ff; width: 25px;"></i> System Awaiting
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="status-card large" style="text-align: left; background: transparent; border: 1px solid rgba(0, 210, 255, 0.1); border-style: dashed;">
+                            <h4 style="font-size: 0.7rem; color: #00d2ff; letter-spacing: 1px;">SYSTEM OVERVIEW</h4>
+                            <p style="font-size: 0.75rem; color: #888; line-height: 1.6; margin-top: 8px;">
+                                Your bionic interface is currently optimized. Use <b>PureVoice</b> for audio
+                                summarization or <b>Incept-Sight</b> for object detection.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="controls" style="margin-top: 20px;">
+                    <button id="actionBtn" class="btn-primary" style="display:none;" onclick="toggleListening()">
+                        <i class="fas fa-play"></i> Start Listening
+                    </button>
+                    <button id="summarizeBtn" class="btn-secondary" onclick="saveAndSummarize()">
+                        <i class="fas fa-magic"></i> Save & Summarize
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="js/dashboard.js"></script>
+</body>
+</html>
