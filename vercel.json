@@ -24,7 +24,15 @@
       "dest": "/public/sw.js"
     },
     {
-      "src": "/(.*)",
+      "src": "/auth.html",
+      "dest": "/public/auth.html"
+    },
+    {
+      "src": "/index.html",
+      "dest": "/public/index.html"
+    },
+    {
+      "src": "/api/(.*)",
       "dest": "server.js"
     }
   ]
