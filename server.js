@@ -25,13 +25,13 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/data', require('./routes/data'));
 
 // 5. THE "NOT FOUND" & FRONTEND ROUTING
-// Fixed route for auth.html
+// Specific route for auth.html
 app.get('/auth.html', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'auth.html'));
 });
 
-// FIXED CATCH-ALL: Using (.*) instead of just * to prevent the PathError crash
-app.get('/:any*', (req, res) => {
+// STABLE CATCH-ALL: This method is safer for Vercel/Express routing
+app.use((req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
