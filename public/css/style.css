@@ -35,7 +35,6 @@ body {
 }
 
 
-
 /* Dashboard Layout */
 
 .dashboard-container { display: flex; height: 100vh; }
@@ -488,7 +487,19 @@ input {
 
     }
 
+/* target the main header on index.html */
+.bionic-logo {
+    font-size: clamp(2rem, 8vw, 4.5rem); /* Dynamically scales between 2rem and 4.5rem */
+    line-height: 1.2;
+    text-align: center;
+    word-wrap: break-word;
+    padding: 0 10px;
+}
 
+.tagline {
+    font-size: clamp(1rem, 4vw, 1.5rem);
+    opacity: 0.8;
+}
 
     /* Floating Hamburger Icon */
 
@@ -688,7 +699,21 @@ input {
     }
 }
 
+@media (max-width: 480px) {
+    /* target the main header on index.html */
+.bionic-logo {
+    font-size: clamp(2rem, 8vw, 4.5rem); /* Dynamically scales between 2rem and 4.5rem */
+    line-height: 1.2;
+    text-align: center;
+    word-wrap: break-word;
+    padding: 0 10px;
+}
 
+.tagline {
+    font-size: clamp(1rem, 4vw, 1.5rem);
+    opacity: 0.8;
+}
+}
 
         /* --- BUTTON CENTERING & BIONIC STYLE --- */
 
@@ -751,4 +776,29 @@ input {
 #toggleLink:hover {
     color: var(--accent-cyan);
     text-decoration: underline;
+}
+/* If the device has a mouse (Desktop), hide the pulse option forever */
+@media (pointer: fine) {
+    .haptic-pulse-wrapper {
+        display: none !important;
+    }
+}
+
+/* Only show it if the device uses a finger (Mobile) */
+@media (pointer: coarse) {
+    .haptic-pulse-wrapper {
+        display: flex !important;
+    }
+}
+
+/* If the screen is wider than a phone, kill the haptic pulse display */
+@media screen and (min-width: 1025px) {
+    #hapticToggle, 
+    .haptic-pulse-wrapper,
+    [id*="haptic"] { 
+        display: none !important; 
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
 }

@@ -13,21 +13,29 @@ window.addEventListener('beforeunload', () => {
     window.speechSynthesis.cancel();
 });
 
-// Change /api/auth/me to /api/data/history
-const res = await fetch('/api/data/history', { 
-    headers: { 
-        'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        'Content-Type': 'application/json'
-    }
-});
+async function loadHistory() {
+    const list = document.getElementById('historyList');
+    if (!list) return;
 
-const data = await res.json();
+    list.innerHTML = "<p>Accessing Bionic Memories...</p>";
 
-// Change 'if (res.ok && data.saveSummaries)' to this:
-if (res.ok && Array.isArray(data)) {
-    list.innerHTML = "";
-    data.forEach((item, i) => {
-        // ... the rest of your card rendering code ...
+    try {
+        const res = await fetch('/api/data/history', { 
+            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        });
+
+        // FIX: If the token is bad, tell the user instead of staying stuck
+        if (res.status === 401) {
+            list.innerHTML = "<p style='color:#ff4444'>Authentication Failed. Please Logout and Login again.</p>";
+            return;
+        }
+
+        const data = await res.json();
+        // ... rest of your code// This is now an array of saveSummaries
+
+        if (res.ok && Array.isArray(data)) {
+            list.innerHTML = "";
+            data.forEach((item, i) => {
                 const content = item.content || "No content found.";
                 const formattedText = content.replace(/\*/g, '<br>• ');
                 const card = document.createElement('div');

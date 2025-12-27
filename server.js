@@ -36,7 +36,10 @@ app.use((req, res) => {
 // IMPORTANT: PORT must be handled this way for Vercel
 const PORT = process.env.PORT || 5000;
 if (process.env.NODE_ENV !== 'production') {
-    app.listen(PORT, () => console.log(`Incept Server active on port: ${PORT}`));
+    app.listen(PORT, () => {
+        console.log(`Incept Server active`);
+        console.log(`Local Link: http://localhost:${PORT}`); // This becomes clickable in VS Code
+    });
 }
 
 // THE MISSING PIECE: Export for Vercel
