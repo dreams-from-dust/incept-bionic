@@ -1,13 +1,12 @@
 require('dotenv').config();
 const express = require('express');
-const mongoose = require('mongoose'); // Ensure mongoose is required
+const mongoose = require('mongoose'); 
 const cors = require('cors');
 const path = require('path');
 
 const app = express();
 
 // 1. DATABASE CONNECTION SWITCH
-// This uses Vercel's MONGO_URI if it exists, otherwise uses your local .env link
 const dbURI = process.env.MONGO_URI || "mongodb://localhost:27017/inceptDB";
 
 mongoose.connect(dbURI)
@@ -18,8 +17,7 @@ mongoose.connect(dbURI)
 app.use(express.json());
 app.use(cors());
 
-// 3. STATIC FILES (CSS, JS, Images)
-// This tells Express to look in the 'public' folder for your styles
+// 3. STATIC FILES (CSS, JS, Images) - MUST BE ABOVE ROUTES
 app.use(express.static(path.join(__dirname, 'public')));
 
 // 4. API ROUTES
@@ -27,13 +25,13 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/data', require('./routes/data'));
 
 // 5. THE "NOT FOUND" & FRONTEND ROUTING
-// If a user goes to /auth.html, this sends the file from the public folder
+// Fixed route for auth.html
 app.get('/auth.html', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'auth.html'));
 });
 
-// Catch-all: Send everything else to index.html
-app.get('*', (req, res) => {
+// FIXED CATCH-ALL: Using (.*) instead of just * to prevent the PathError crash
+app.get('/:any*', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
