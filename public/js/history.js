@@ -80,17 +80,29 @@ async function deleteMemory(id) {
     if (res.ok) loadHistory();
 }
 
-async function clearAllHistory() {
-    if (!confirm("This will erase ALL memories. Proceed?")) return;
-    // FIXED: Removed localhost
-    const res = await fetch('/api/data/clear-history', {
+function clearAllHistory() {
+    // Check if the Modal/Pop-up exists in your HTML
+    const modal = document.getElementById('clearModal');
+    if (modal) {
+        modal.style.display = 'flex'; // Or 'block'
+    } else {
+        // Fallback to browser alert if you don't have a custom modal
+        if (confirm("Are you sure you want to wipe all Bionic Memories?")) {
+            executeClear();
+        }
+    }
+}
+
+function executeClear() {
+    fetch('/api/data/clear-history', {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+    }).then(res => {
+        if (res.ok) {
+            window.speechSynthesis.cancel();
+            loadHistory();
+        }
     });
-    if (res.ok) {
-        window.speechSynthesis.cancel();
-        loadHistory();
-    }
 }
 
 // Ensure history loads when page opens
