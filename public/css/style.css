@@ -181,23 +181,21 @@ input {
 }
 
 .btn-primary {
-
     width: 100%;
-
     background: var(--accent-cyan);
-
     color: #000;
-
     border: none;
-
     padding: 12px;
-
     font-weight: bold;
-
     border-radius: 6px;
-
     cursor: pointer;
+    transition: all 0.3s ease; /* Added transition */
+}
 
+.btn-primary:hover {
+    background-color: #00d2ff;
+    box-shadow: 0 0 20px rgba(0, 210, 255, 0.6);
+    transform: translateY(-2px); /* Slight lift effect */
 }
 
 
@@ -730,14 +728,27 @@ input {
 
             font-family: 'Poppins', sans-serif;
 
-        }
-
-
-
-        .btn-secondary:hover {
-
-            background: rgba(0, 210, 255, 0.2) !important;
-
-            box-shadow: 0 0 15px rgba(0, 210, 255, 0.3);
+            transition: all 0.3s ease;
 
         }
+
+
+
+        .btn-secondary:hover, #summarizeBtn:hover {
+    background: rgba(0, 210, 255, 0.3) !important;
+    box-shadow: 0 0 20px rgba(0, 210, 255, 0.4);
+    transform: translateY(-2px);
+}
+
+        #toggleLink {
+    transition: color 0.3s ease;
+    text-decoration: none;
+    color: var(--text-dim);
+    display: inline-block;
+    margin-top: 15px;
+}
+
+#toggleLink:hover {
+    color: var(--accent-cyan);
+    text-decoration: underline;
+}

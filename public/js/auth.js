@@ -10,17 +10,11 @@ function toggleAuth() {
     document.getElementById('toggleLink').innerText = isLogin ? "New here? Create Account" : "Already have an account? Sign In";
 }
 
-// PWA Service Worker Registration
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-        // FIXED: Using root relative path for broader scope
         navigator.serviceWorker.register('/sw.js')
-            .then(registration => {
-                console.log('Incept Bionic: Service Worker registered');
-            })
-            .catch(error => {
-                console.error('Incept Bionic: SW registration failed:', error);
-            });
+            .then(reg => console.log('Incept Bionic: SW registered'))
+            .catch(err => console.error('SW failed:', err));
     });
 }
 
@@ -39,7 +33,6 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
     }
 
     try {
-        // FIXED: Simplified to relative path for better Vercel routing
         const response = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -49,10 +42,9 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
         const data = await response.json();
 
         if (response.ok) {
+            // Save token for dashboard and history access
             localStorage.setItem('token', data.token);
-            // Handling potential undefined name during login
-            const displayName = data.user.name || "Bionic User";
-            localStorage.setItem('userName', displayName);
+            localStorage.setItem('userName', data.user?.name || "Bionic User");
             localStorage.setItem('userMode', 'Universal');
 
             document.getElementById('message').style.color = "#00d2ff";
@@ -63,7 +55,6 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
             document.getElementById('message').innerText = data.msg || "Authentication Failed";
         }
     } catch (err) {
-        console.error("Connection Error:", err);
         document.getElementById('message').innerText = "Neural Link: Server connection failed.";
     }
 });
