@@ -699,10 +699,10 @@ input {
     }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 480px) {
     /* target the main header on index.html */
 .bionic-logo {
-    font-size: 3rem; /* Fixed size for very small screens */
+    font-size: 20px; /* Fixed size for very small screens */
     line-height: 1.2;
     text-align: center;
     word-wrap: break-word;
