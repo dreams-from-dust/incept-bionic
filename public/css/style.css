@@ -699,10 +699,10 @@ input {
     }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 360px) {
     /* target the main header on index.html */
 .bionic-logo {
-    font-size: clamp(2rem, 8vw, 4.5rem); /* Dynamically scales between 2rem and 4.5rem */
+    font-size: clamp(2rem, 4vw, 4.5rem); /* Dynamically scales between 2rem and 4.5rem */
     line-height: 1.2;
     text-align: center;
     word-wrap: break-word;
@@ -710,7 +710,7 @@ input {
 }
 
 .tagline {
-    font-size: clamp(1rem, 4vw, 1.5rem);
+    font-size: clamp(1rem, 2vw, 1.5rem);
     opacity: 0.8;
 }
 }
