@@ -702,13 +702,17 @@ input {
 @media (max-width: 480px) {
     /* target the main header on index.html */
 .bionic-logo {
-    font-size: 20px; /* Fixed size for very small screens */
+    font-size: 2rem; /* Fixed size for very small screens */
     line-height: 1.2;
     text-align: center;
     word-wrap: break-word;
     padding: 0 10px;
 }
 
+.content {
+    padding: 10px;
+    margin: 15px;
+}
 .tagline {
     font-size: clamp(0.9rem, 5vw, 1.2rem);
     opacity: 0.8;
