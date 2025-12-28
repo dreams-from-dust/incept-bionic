@@ -8,55 +8,95 @@
     <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
-        .history-grid { display: grid; gap: 20px; padding: 20px; }
-        .glass-panel { background: rgba(255, 255, 255, 0.05); border-left: 4px solid #00d2ff; padding: 20px; border-radius: 10px; margin-bottom: 15px; }
-        .summary-text { white-space: pre-line; line-height: 1.6; color: #fff; margin: 15px 0; }
-        .btn-danger { background: rgba(255, 68, 68, 0.2); border: 1px solid #ff4444; color: #ff4444; padding: 10px; border-radius: 5px; cursor: pointer; }
-        .btn-danger:hover { background: #ff4444; color: white; }
+    .history-grid { display: grid; gap: 20px; padding: 20px; }
+    .glass-panel { background: rgba(255, 255, 255, 0.05); border-left: 4px solid #00d2ff; padding: 20px; border-radius: 10px; margin-bottom: 15px; }
+    .summary-text { white-space: pre-line; line-height: 1.6; color: #fff; margin: 15px 0; }
+    .btn-danger { background: rgba(255, 68, 68, 0.2); border: 1px solid #ff4444; color: #ff4444; padding: 10px; border-radius: 5px; cursor: pointer; }
+    .btn-danger:hover { background: #ff4444; color: white; }
 
-        /* FIX: Mobile adjustment for history page */
-        @media (max-width: 768px) {
-            .dashboard-container {
-                flex-direction: column;
-            }
-            
-            /* Make side-nav button visible at the top */
-            .side-nav {
-                width: 100%;
-                height: auto;
-                position: relative;
-                left: 0;
-                padding: 15px;
-                background: transparent;
-                display: flex;
-                flex-direction: row;
-                justify-content: space-between;
-                align-items: center;
-            }
+    /* Target the buttons specifically to lock their height */
+    .btn-danger, #backToHubBtn, .side-nav button {
+        height: 40px !important; 
+        width: auto !important;   
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 0 15px !important; 
+        margin: 0 !important;
+        white-space: nowrap !important; 
+        font-size: 0.85rem !important;
+        transition: all 0.3s ease;
+    }
 
-            .side-nav h2 { font-size: 1.2rem; margin: 0; }
-            
-            .side-nav button {
-                padding: 8px 12px;
-                font-size: 0.8rem;
-                background: rgba(0, 210, 255, 0.1);
-                border: 1px solid #00d2ff;
-                border-radius: 5px;
-                color: #00d2ff;
-            }
+    /* User Requested Hover Effect */
+    #backToHubBtn:hover, .side-nav button:hover {
+        background: #00d2ff !important;
+        color: #000 !important;
+        box-shadow: 0 0 15px rgba(0, 210, 255, 0.6);
+        transform: translateY(-2px);
+    }
 
-            .main-content header {
-                flex-direction: column !important;
-                gap: 15px;
-                padding: 10px !important;
-                text-align: center;
-            }
+    /* CORRECTION: Fixed Top Navigation Alignment */
+    .side-nav {
+        display: flex !important;
+        flex-direction: row !important;
+        justify-content: space-between !important; /* Pushes Logo Left, Button Right */
+        align-items: center !important;
+        
+        /* Positioning Fix: Forces it to be a top bar across the whole screen */
+        position: fixed !important; 
+        top: 0 !important;
+        left: 0 !important;
+        width: 100vw !important; /* Uses full Viewport Width */
+        
+        height: 70px !important;
+        background: #000 !important; /* Black background to prevent transparency issues */
+        z-index: 1000 !important; /* Stays on top of everything */
+        box-sizing: border-box !important;
+        padding: 0 30px !important;
+        border-bottom: 1px solid #111;
+    }
 
-            .main-content h1 { font-size: 1.5rem; }
+    /* Correcting Main Content position so it doesn't hide behind the new fixed nav */
+    .main-content {
+        margin-top: 80px !important; 
+        width: 100% !important;
+    }
 
-            .history-grid { padding: 10px; }
+    .main-content header {
+        display: flex !important;
+        flex-direction: row !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        padding: 20px !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    /* MOBILE FIX: Prevent hiding and maintain alignment */
+    @media (max-width: 880px) {
+        .side-nav {
+            display: flex !important; /* Forces visibility */
+            visibility: visible !important;
+            opacity: 1 !important;
+            height: 60px !important;
+            padding: 0 15px !important;
         }
-    </style>
+
+        .btn-danger, #backToHubBtn {
+            width: auto !important; 
+            flex-shrink: 0 !important; 
+        }
+        
+        .side-nav h2, .main-content h1 {
+            font-size: 1rem !important;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            margin: 0 !important;
+        }
+    }
+</style>
 </head>
 <body onload="loadHistory()">
     <div class="dashboard-container">

@@ -64,7 +64,7 @@
                 padding: 15px !important;
             }
             .status-card {
-                text-align: left !important; /* Better for readability on phones */
+                text-align: left !important;
             }
         }
         /* Utilities */
@@ -74,6 +74,13 @@
             50% { opacity: 0.3; }
         }
         #userInfo p { margin: 0; padding: 0; border: none; }
+
+        /* Hover effects for Sign in / Sign up / Login buttons */
+        .login-btn:hover, .signup-btn:hover, .btn-primary:hover {
+            filter: brightness(1.2);
+            box-shadow: 0 0 10px rgba(0, 210, 255, 0.5);
+            transition: 0.3s;
+        }
     </style>
 </head>
 
@@ -94,7 +101,6 @@
 
             <button onclick="activateFeature('audio')"><i class="fas fa-microphone"></i> PureVoice</button>
             <button onclick="activateFeature('vision')"><i class="fas fa-eye"></i> Incept-Sight</button>
-            <button id="hapticPulseBtn" onclick="triggerVibration()"><i class="fas fa-bolt"></i> Haptic Pulse</button>
             <button onclick="window.location.href='history.html'"><i class="fas fa-history"></i> History</button>
             <button onclick="logout()" style="margin-top: auto;"><i class="fas fa-sign-out-alt"></i> Logout</button>
         </nav>
@@ -167,7 +173,7 @@
                     <button id="actionBtn" class="btn-primary" style="display:none;" onclick="toggleListening()">
                         <i class="fas fa-play"></i> Start Listening
                     </button>
-                    <button id="summarizeBtn" class="btn-secondary" onclick="saveAndSummarize()">
+                    <button id="summarizeBtn" class="btn-secondary" style="display:none;" onclick="saveAndSummarize()">
                         <i class="fas fa-magic"></i> Save & Summarize
                     </button>
                 </div>

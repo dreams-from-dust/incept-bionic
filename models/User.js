@@ -1,5 +1,12 @@
-// models/User.js
 const mongoose = require('mongoose');
+
+// Creating a sub-schema makes it easier to manage memory entries
+const MemorySchema = new mongoose.Schema({
+    title: String,
+    transcript: String, // Added this to match your saveToHistory sync
+    content: String,    // This stores the summary
+    date: { type: Date, default: Date.now }
+});
 
 const UserSchema = new mongoose.Schema({
     name: { type: String, required: true },
@@ -7,15 +14,11 @@ const UserSchema = new mongoose.Schema({
     password: { type: String, required: true },
     accessibilityMode: { 
         type: String, 
-        // Updated to allow Universal
         enum: ['Deaf-Assist', 'Blind-Assist', 'Cognitive-Ease', 'Standard', 'Universal'],
         default: 'Universal'
     },
-    saveSummaries: [{
-        title: String,
-        content: String,
-        date: { type: Date, default: Date.now }
-    }]
+    // Use the sub-schema here
+    saveSummaries: [MemorySchema]
 });
 
 module.exports = mongoose.model('User', UserSchema);
