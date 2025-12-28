@@ -7,19 +7,15 @@
     },
     {
       "source": "/icons/(.*)",
-      "destination": "/icons/$1"
+      "destination": "/public/icons/$1"
     },
     {
       "source": "/manifest.json",
-      "destination": "/manifest.json"
+      "destination": "/public/manifest.json"
     },
     {
-      "source": "/favicon.ico",
-      "destination": "/icons/icon-512.png"
-    },
-    {
-      "source": "/((?!api|icons|manifest.json|favicon.ico).*)",
-      "destination": "/index.html"
+      "source": "/(.*)",
+      "destination": "/public/$1"
     }
   ]
 }
