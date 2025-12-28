@@ -4,13 +4,20 @@
   "description": "A bionic sensory assistant for universal accessibility.",
   "start_url": "/index.html",
   "display": "standalone",
-  "background_color": "#0f0c29",
+  "background_color": "#050505",
   "theme_color": "#00d2ff",
   "icons": [
     {
-      "src": "https://cdn-icons-png.flaticon.com/512/1081/1081031.png",
+      "src": "icons/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
