@@ -14,8 +14,12 @@
       "destination": "/manifest.json"
     },
     {
-      "source": "/((?!api|icons|manifest.json).*)",
-      "destination": "/public/$1"
+      "source": "/favicon.ico",
+      "destination": "/icons/icon-512.png"
+    },
+    {
+      "source": "/((?!api|icons|manifest.json|favicon.ico).*)",
+      "destination": "/index.html"
     }
   ]
 }
