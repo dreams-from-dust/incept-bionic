@@ -6,7 +6,7 @@ let visionInterval = null;
 let isListening = false;
 let activeRecognition = null;
 
-const DEV_MODE = false; 
+const DEV_MODE = true; 
 
 /**
  * 2. INITIALIZATION LOGIC
