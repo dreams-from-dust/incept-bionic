@@ -88,16 +88,21 @@
 
 
         /* Target small screens (360px - 400px) */
-        @media (max-width: 400px) {
-            .bionic-logo {
-                font-size: 1.8rem !important;
-                /* Force small size */
-                letter-spacing: 4px !important;
-                /* Reduce spacing so it doesn't wrap */
-            }
+       @media screen and (max-width: 480px) {
+    .bionic-logo {
+        font-size: 1.4rem !important; /* Smaller font for small screens */
+        letter-spacing: 2px !important; /* Tighter spacing */
+        width: 90% !important; /* Prevents edge-to-edge crowding */
+        margin: 0 auto !important;
+        white-space: nowrap !important; /* Absolutely prevents wrapping */
+    }
 
-        }
-
+    .tagline {
+        font-size: 0.75rem !important; /* Smaller tagline */
+        margin-top: 5px !important;
+        opacity: 0.8;
+    }
+}
         @keyframes pulse {
 
             0%,
