@@ -6,9 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Incept Dashboard | Bionic Hub</title>
     <link rel="manifest" href="manifest.json">
-    <link rel="apple-touch-icon" href="icons/icon-512.png?v=2">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#00d2ff">
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <link rel="icon" type="image/png" href="icons/icon-512.png">
+    <link rel="apple-touch-icon" href="icons/icon-512.png">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#00d2ff">
     <link rel="stylesheet" href="css/style.css?v=1.1">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
@@ -53,11 +55,20 @@
             animation: ripple 3s infinite;
         }
 
-        .pulse-ring:nth-child(2) { animation-delay: 1.5s; }
+        .pulse-ring:nth-child(2) {
+            animation-delay: 1.5s;
+        }
 
         @keyframes ripple {
-            0% { transform: scale(1); opacity: 0.8; }
-            100% { transform: scale(3); opacity: 0; }
+            0% {
+                transform: scale(1);
+                opacity: 0.8;
+            }
+
+            100% {
+                transform: scale(3);
+                opacity: 0;
+            }
         }
 
         /* Mobile Fix: Stack grid items and align text */
@@ -66,20 +77,39 @@
                 grid-template-columns: 1fr !important;
                 padding: 15px !important;
             }
+
             .status-card {
                 text-align: left !important;
             }
         }
+
         /* Utilities */
-        .blink-text { animation: terminalBlink 1.5s infinite; }
-        @keyframes terminalBlink {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.3; }
+        .blink-text {
+            animation: terminalBlink 1.5s infinite;
         }
-        #userInfo p { margin: 0; padding: 0; border: none; }
+
+        @keyframes terminalBlink {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.3;
+            }
+        }
+
+        #userInfo p {
+            margin: 0;
+            padding: 0;
+            border: none;
+        }
 
         /* Hover effects for Sign in / Sign up / Login buttons */
-        .login-btn:hover, .signup-btn:hover, .btn-primary:hover {
+        .login-btn:hover,
+        .signup-btn:hover,
+        .btn-primary:hover {
             filter: brightness(1.2);
             box-shadow: 0 0 10px rgba(0, 210, 255, 0.5);
             transition: 0.3s;
@@ -89,7 +119,7 @@
 
 <body onload="initDashboard()">
     <div class="dashboard-container">
-        
+
         <nav class="side-nav" id="sideNav">
             <div class="close-menu" onclick="toggleSidebar()">
                 <i class="fas fa-times"></i>
@@ -119,7 +149,8 @@
 
             <div id="featurePanel" class="glass-panel">
                 <div id="displayArea">
-                    <div class="system-grid" id="statusGrid" style="background: #000; padding: 25px; border-radius: 20px;">
+                    <div class="system-grid" id="statusGrid"
+                        style="background: #000; padding: 25px; border-radius: 20px;">
 
                         <div class="status-card large">
                             <h3 style="color:#00d2ff; font-size: 0.8rem; letter-spacing: 2px;">NEURAL CORE STATUS</h3>
@@ -132,37 +163,50 @@
                                 INTERFACE: ONLINE</p>
                         </div>
 
-                        <div class="status-card" style="text-align: left; background: transparent; border: 1px solid rgba(0, 210, 255, 0.15);">
+                        <div class="status-card"
+                            style="text-align: left; background: transparent; border: 1px solid rgba(0, 210, 255, 0.15);">
                             <h4 style="color:#00d2ff; font-size: 0.7rem; letter-spacing: 2px;">SYSTEM MISSION</h4>
                             <div style="line-height: 1.8; margin-top: 10px;">
-                                <p style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
-                                    <i class="fas fa-microchip" style="color: #00d2ff; width: 25px;"></i> Cognitive Persistence
+                                <p
+                                    style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
+                                    <i class="fas fa-microchip" style="color: #00d2ff; width: 25px;"></i> Cognitive
+                                    Persistence
                                 </p>
-                                <p style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
+                                <p
+                                    style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
                                     <i class="fas fa-eye" style="color: #00d2ff; width: 25px;"></i> Neural Synthesis
                                 </p>
-                                <p style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
-                                    <i class="fas fa-network-wired" style="color: #00d2ff; width: 25px;"></i> Data Retrieval
+                                <p
+                                    style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
+                                    <i class="fas fa-network-wired" style="color: #00d2ff; width: 25px;"></i> Data
+                                    Retrieval
                                 </p>
                             </div>
                         </div>
 
-                        <div class="status-card" style="text-align: left; background: transparent; border: 1px solid rgba(0, 210, 255, 0.15);">
+                        <div class="status-card"
+                            style="text-align: left; background: transparent; border: 1px solid rgba(0, 210, 255, 0.15);">
                             <h4 style="color:#00d2ff; font-size: 0.7rem; letter-spacing: 2px;">LIVE ACTIVITY</h4>
                             <div style="line-height: 1.8; margin-top: 10px;">
-                                <p style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
-                                    <i class="fas fa-satellite-dish" style="color: #00d2ff; width: 25px;"></i> Neural Link Stable
+                                <p
+                                    style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
+                                    <i class="fas fa-satellite-dish" style="color: #00d2ff; width: 25px;"></i> Neural
+                                    Link Stable
                                 </p>
-                                <p style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
-                                    <i class="fas fa-shield-alt" style="color: #00d2ff; width: 25px;"></i> Encryption Active
+                                <p
+                                    style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
+                                    <i class="fas fa-shield-alt" style="color: #00d2ff; width: 25px;"></i> Encryption
+                                    Active
                                 </p>
-                                <p style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
+                                <p
+                                    style="font-size: 0.75rem; color: #fff; margin: 10px 0; display: flex; align-items: center;">
                                     <i class="fas fa-terminal" style="color: #00d2ff; width: 25px;"></i> System Awaiting
                                 </p>
                             </div>
                         </div>
 
-                        <div class="status-card large" style="text-align: left; background: transparent; border: 1px solid rgba(0, 210, 255, 0.1); border-style: dashed;">
+                        <div class="status-card large"
+                            style="text-align: left; background: transparent; border: 1px solid rgba(0, 210, 255, 0.1); border-style: dashed;">
                             <h4 style="font-size: 0.7rem; color: #00d2ff; letter-spacing: 1px;">SYSTEM OVERVIEW</h4>
                             <p style="font-size: 0.75rem; color: #888; line-height: 1.6; margin-top: 8px;">
                                 Your bionic interface is currently optimized. Use <b>PureVoice</b> for audio
@@ -185,4 +229,5 @@
     </div>
     <script src="js/dashboard.js?v=999"></script>
 </body>
+
 </html>
