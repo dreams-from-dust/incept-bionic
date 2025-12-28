@@ -14,7 +14,7 @@
       "destination": "/manifest.json"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api|icons|manifest.json).*)",
       "destination": "/public/$1"
     }
   ]
