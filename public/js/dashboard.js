@@ -152,28 +152,30 @@ function renderSummaryUI(summaryHtml, originalTranscript) {
     summarizeBtn.disabled = false;
 }
 
-/** UPDATED: DUAL STORAGE (MONGODB + LOCALSTORAGE) **/
+/** UPDATED: DUAL STORAGE (FIXED LOGOUT & ATLAS SYNC) **/
 async function saveToHistory(rawText, summary) {
     const entryType = rawText.includes("DETECTED:") ? "Vision" : "Audio";
-    const newMemory = {
-        _id: Date.now().toString(),
+    
+    // Data for Atlas (Let MongoDB generate the _id)
+    const cloudMemory = {
         title: `${entryType} Memory`,
         transcript: rawText, 
         content: summary,
         timestamp: new Date().toLocaleString()
     };
 
-    // CASE 1: Save to JavaScript LocalStorage (Immediate Backup)
+    // 1. Save to LocalStorage (Immediate backup for History page)
     try {
         let localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
-        localData.unshift(newMemory);
+        // For local storage, we add a temporary ID for UI tracking
+        localData.unshift({ ...cloudMemory, _id: "local-" + Date.now() });
         localStorage.setItem('incept_memories', JSON.stringify(localData));
         console.log("Memory secured locally.");
     } catch (e) {
         console.error("Storage Error:", e);
     }
 
-    // CASE 2: Save to MongoDB Atlas (Cloud Sync)
+    // 2. Save to MongoDB Atlas (Cloud Sync)
     try {
         const response = await fetch('/api/data/history', {
             method: 'POST',
@@ -181,11 +183,11 @@ async function saveToHistory(rawText, summary) {
                 'Authorization': `Bearer ${localStorage.getItem('token')}`,
                 'Content-Type': 'application/json' 
             },
-            body: JSON.stringify(newMemory)
+            body: JSON.stringify(cloudMemory) // Sent without manual _id
         });
-        if (response.ok) console.log("Memory synced to MongoDB Atlas.");
+        if (response.ok) console.log("Memory successfully stored in Atlas.");
     } catch (e) {
-        console.warn("Cloud sync failed (Device might be offline). Local copy is safe.");
+        console.warn("Cloud sync failed. Local copy is safe.");
     }
 }
 
@@ -264,9 +266,12 @@ function stopAllSensors() {
 
 function toggleSidebar() { document.getElementById('sideNav')?.classList.toggle('active'); }
 
+/** FIXED LOGOUT: Protects local memories **/
 function logout() { 
     window.speechSynthesis.cancel();
-    localStorage.clear(); 
+    // Only remove session-specific data
+    localStorage.removeItem('token');
+    localStorage.removeItem('userName'); 
     window.location.href = 'index.html'; 
 }
 

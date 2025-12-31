@@ -38,9 +38,20 @@ async function loadHistory() {
         console.warn("Cloud sync unavailable. Accessing local backup.");
     }
 
-    // Combine both data sources
-    // We prioritize Cloud data but use Local data as a safety net
-    const combinedData = cloudData.length > 0 ? cloudData : localData;
+    // --- SMART MERGE LOGIC ---
+    // Combine cloud and local data, avoiding duplicates using _id
+    const combinedData = [...cloudData];
+    
+    localData.forEach(localItem => {
+        // Only add local item if it's not already in the cloud list
+        const isDuplicate = combinedData.some(cloudItem => cloudItem._id === localItem._id);
+        if (!isDuplicate) {
+            combinedData.push(localItem);
+        }
+    });
+
+    // Sort by timestamp (most recent first)
+    combinedData.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
     setTimeout(() => {
         list.innerHTML = "";
