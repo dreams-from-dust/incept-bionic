@@ -6,9 +6,10 @@ const path = require('path');
 
 const app = express();
 
-// Use 127.0.0.1 to prevent "localhost" connection delays on Windows
+// Use 127.0.0.1 for local, but ensure MONGO_URI is used for Atlas
 const dbURI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/inceptDB";
 
+// Connection logic that works for both Local and Vercel
 mongoose.connect(dbURI)
     .then(() => console.log(`Connected: ${process.env.MONGO_URI ? 'Atlas' : 'Local'}`))
     .catch(err => console.error("Database error:", err));
@@ -34,7 +35,7 @@ app.get('/*', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-// FIXED: This part prevents Vercel from crashing
+// CRITICAL FIX: This prevents the Vercel 500 Crash
 const PORT = process.env.PORT || 5000;
 if (process.env.NODE_ENV !== 'production') {
     app.listen(PORT, () => {
@@ -42,5 +43,5 @@ if (process.env.NODE_ENV !== 'production') {
     });
 }
 
-// REQUIRED: This allows your vercel.json to communicate with this file
+// CRITICAL FIX: Exports the app for your vercel.json destination
 module.exports = app;
