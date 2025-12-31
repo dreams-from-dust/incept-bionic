@@ -6,16 +6,35 @@ const path = require('path');
 
 const app = express();
 
-// Use 127.0.0.1 for local, but ensure MONGO_URI is used for Atlas
 const dbURI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/inceptDB";
 
-// Connection logic that works for both Local and Vercel
-mongoose.connect(dbURI)
-    .then(() => console.log(`Connected: ${process.env.MONGO_URI ? 'Atlas' : 'Local'}`))
-    .catch(err => console.error("Database error:", err));
+// SERVERLESS OPTIMIZATION: Use a variable to track the connection
+let cachedDb = null;
+
+const connectDB = async () => {
+    if (cachedDb && mongoose.connection.readyState === 1) return cachedDb;
+    
+    console.log("Neural Link: Establishing new Atlas connection...");
+    cachedDb = await mongoose.connect(dbURI, {
+        useNewUrlParser: true,
+        useUnifiedTopology: true,
+    });
+    return cachedDb;
+};
 
 app.use(express.json({ limit: '10mb' }));
 app.use(cors());
+
+// IMPORTANT: Middleware to ensure DB is connected before ANY request
+app.use(async (req, res, next) => {
+    try {
+        await connectDB();
+        next();
+    } catch (err) {
+        res.status(500).json({ msg: "Neural Link Connection Timeout", error: err.message });
+    }
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 // API Routes
@@ -35,13 +54,13 @@ app.get('/*', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-// CRITICAL FIX: This prevents the Vercel 500 Crash
+// Vercel Environment Check
 const PORT = process.env.PORT || 5000;
 if (process.env.NODE_ENV !== 'production') {
     app.listen(PORT, () => {
-        console.log(`Server active on port ${PORT}`);
+        console.log(`Neural Link active locally on port ${PORT}`);
     });
 }
 
-// CRITICAL FIX: Exports the app for your vercel.json destination
+// Export for vercel.json
 module.exports = app;
