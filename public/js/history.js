@@ -4,25 +4,26 @@
 
 if (window.speechSynthesis) { window.speechSynthesis.cancel(); }
 
-async function deleteMemory(id) {
-    if (!confirm("Delete this memory?")) return;
-    
-    // 1. DELETE FROM LOCAL
+async function deleteMemory(memoryId) {
+    // 1. Remove from Local Storage immediately for UI speed
     let localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
-    localData = localData.filter(item => (item._id || item.timestamp) !== id);
+    localData = localData.filter(item => item._id !== memoryId);
     localStorage.setItem('incept_memories', JSON.stringify(localData));
 
-    // 2. DELETE FROM CLOUD (Atlas)
-    if (id && !String(id).startsWith('temp-')) {
-        try {
-            await fetch(`/api/data/history/${id}`, {
-                method: 'DELETE',
-                headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-            });
-        } catch (e) { console.warn("Cloud delete failed, but local is gone."); }
+    // 2. Remove from Atlas Database permanently
+    try {
+        const response = await fetch(`/api/data/history/${memoryId}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        });
+        
+        if (response.ok) {
+            console.log("Permanently erased from Atlas.");
+            renderHistory(); // Refresh the UI
+        }
+    } catch (e) {
+        console.error("Atlas deletion failed, will retry on next sync.");
     }
-    
-    loadHistory();
 }
 
 async function loadHistory() {

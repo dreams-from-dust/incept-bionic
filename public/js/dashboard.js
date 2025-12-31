@@ -220,12 +220,12 @@ async function syncWithAtlas() {
         if (response.ok) {
             const atlasData = await response.json();
             if (Array.isArray(atlasData)) {
-                // FIXED: Always update LocalStorage so PC reflects phone deletions
+                // This line now forces the local storage to match the database exactly
                 localStorage.setItem('incept_memories', JSON.stringify(atlasData));
-                console.log("Neural Link: Memories Synced.");
+                console.log("Neural Link: History Synced with Cloud.");
             }
         }
-    } catch (e) { console.log("Offline mode."); }
+    } catch (e) { console.log("Offline mode: Using local cache."); }
 }
 
 /** 5. AUDIO MODULE **/
