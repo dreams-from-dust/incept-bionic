@@ -77,13 +77,26 @@ async function loadVisionModule() {
             </div>` : ''}
             <div id="visionLogs" style="margin-top: 20px; color: #00d2ff; font-weight: bold;">AI LENS: CALIBRATING...</div>
         </div>`;
+    
     await startCamera(currentFacingMode);
+
+    // Zoom Listener for mobile hardware
+    const zoomRange = document.getElementById('zoomRange');
+    if (zoomRange) {
+        zoomRange.oninput = (e) => {
+            if (track && track.getCapabilities().zoom) {
+                track.applyConstraints({ advanced: [{ zoom: e.target.value }] });
+            }
+        };
+    }
 }
 
 async function startCamera(mode) {
     if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); }
     try {
-        activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: mode } });
+        activeStream = await navigator.mediaDevices.getUserMedia({ 
+            video: { facingMode: mode, focusMode: 'continuous' } 
+        });
         const videoElement = document.getElementById('webcam');
         if (videoElement) { videoElement.srcObject = activeStream; }
         track = activeStream.getVideoTracks()[0];
@@ -114,6 +127,20 @@ async function startCamera(mode) {
             }, 3000);
         }
     } catch (e) { console.error("Camera Error:", e); }
+}
+
+// Mobile Hardware Functions
+async function switchCamera() {
+    currentFacingMode = (currentFacingMode === "user") ? "environment" : "user";
+    await startCamera(currentFacingMode);
+}
+
+async function toggleTorch() {
+    if (!track || !track.getCapabilities().torch) {
+        alert("Flash not supported on this camera."); return;
+    }
+    const currentTorch = track.getSettings().torch || false;
+    await track.applyConstraints({ advanced: [{ torch: !currentTorch }] });
 }
 
 /** 4. SUMMARIZATION & SYNC LOGIC **/
@@ -186,10 +213,6 @@ async function saveToHistory(rawText, summary) {
 }
 
 async function syncWithAtlas() {
-    // Only pull from cloud if local storage is empty to avoid overwriting deletions
-    let localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
-    if (localData.length > 0) return; 
-
     try {
         const response = await fetch('/api/data/history', {
             headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
@@ -197,7 +220,9 @@ async function syncWithAtlas() {
         if (response.ok) {
             const atlasData = await response.json();
             if (Array.isArray(atlasData)) {
+                // FIXED: Always update LocalStorage so PC reflects phone deletions
                 localStorage.setItem('incept_memories', JSON.stringify(atlasData));
+                console.log("Neural Link: Memories Synced.");
             }
         }
     } catch (e) { console.log("Offline mode."); }
