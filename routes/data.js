@@ -4,6 +4,24 @@ const auth = require('../middleware/auth');
 const User = require('../models/User'); 
 const { summarizeTranscript } = require('../controllers/aiController');
 
+// 1. CLEAR ALL HISTORY (Fixed for Embedded Array)
+router.delete('/clear', auth, async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id);
+        if (!user) return res.status(404).json({ msg: "User not found" });
+
+        // Empty the array
+        user.saveSummaries = []; 
+        await user.save();
+        
+        res.json({ msg: "Neural Core wiped successfully" });
+    } catch (err) {
+        console.error("Clear Error:", err.message);
+        res.status(500).json({ msg: "Server Error during wipe" });
+    }
+});
+
+// 2. SUMMARIZE & SAVE
 router.post('/summarize', auth, async (req, res) => {
     try {
         const { transcript, title } = req.body;
@@ -18,14 +36,11 @@ router.post('/summarize', auth, async (req, res) => {
             return res.status(429).json({ msg: "Neural Link Limit Reached. Please wait 60 seconds." });
         }
 
-        if (!realSummary) {
-            return res.status(500).json({ msg: "AI failed to generate a summary." });
-        }
-
         const user = await User.findById(req.user.id);
         const newMemory = {
             title: title || `Note ${new Date().toLocaleTimeString()}`,
             content: realSummary, 
+            transcript: transcript, // Adding transcript so it shows in history
             date: new Date()
         };
 
@@ -33,38 +48,36 @@ router.post('/summarize', auth, async (req, res) => {
         await user.save();
 
         return res.json({ success: true, summary: realSummary });
-
     } catch (err) {
         console.error("Backend Error:", err.message);
         res.status(500).json({ msg: "Neural Link Sync failed." });
     }
 });
 
-
-// GET user history (This is what history.html needs!)
+// 3. GET HISTORY
 router.get('/history', auth, async (req, res) => {
     try {
-        // Find the user by ID and only return the saveSummaries array
         const user = await User.findById(req.user.id).select('saveSummaries');
+        if (!user) return res.status(404).json({ msg: "User not found" });
         
-        if (!user) {
-            return res.status(404).json({ msg: "User not found" });
-        }
-
-        res.json(user.saveSummaries); // Send the memories back to the frontend
+        // Return the array directly
+        res.json(user.saveSummaries); 
     } catch (err) {
         console.error("Fetch Error:", err.message);
         res.status(500).json({ msg: "Failed to retrieve neural history." });
     }
 }); 
 
-// Add this to your routes/data.js
-router.delete('/clear', authMiddleware, async (req, res) => {
+// 4. DELETE SINGLE MEMORY
+router.delete('/:id', auth, async (req, res) => {
     try {
-        await Memory.deleteMany({ userId: req.user.id });
-        res.json({ msg: "All memories deleted" });
+        const user = await User.findById(req.user.id);
+        // Filter out the memory with the matching ID
+        user.saveSummaries = user.saveSummaries.filter(m => m._id.toString() !== req.params.id);
+        await user.save();
+        res.json({ msg: "Memory deleted" });
     } catch (err) {
-        res.status(500).send("Server Error");
+        res.status(500).json({ msg: "Server Error" });
     }
 });
 
