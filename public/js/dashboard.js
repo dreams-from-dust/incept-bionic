@@ -14,28 +14,37 @@ const DEV_MODE = false;
 if (window.speechSynthesis) { window.speechSynthesis.cancel(); }
 
 /** 2. INITIALIZATION LOGIC **/
+
+// js/dashboard.js
+
 function initDashboard() {
     console.log("Neural Link: Dashboard Initialized.");
+    
     let name = localStorage.getItem('userName');
-    if (!name || name === "User") {
-        const sidebarNameElement = document.querySelector('.side-nav h2 + p') || 
-                                   document.querySelector('.profile-info h3') ||
-                                   document.querySelector('.side-nav p');
-        if (sidebarNameElement && sidebarNameElement.innerText.trim() !== "") {
-            name = sidebarNameElement.innerText.trim();
-            localStorage.setItem('userName', name);
-        } else {
-            name = "User";
-        }
+    let email = localStorage.getItem('userEmail'); // Added email retrieval
+    
+    if (!name) {
+        name = "User";
     }
+
+    const navName = document.getElementById('userName'); 
+    if (navName) {
+        navName.innerText = name;
+    }
+
+    const navEmail = document.getElementById('userEmail'); 
+    if (navEmail) {
+        navEmail.innerText = email || "";
+    }
+
     const greeting = document.getElementById('userGreeting');
     if (greeting) {
         greeting.innerText = `Welcome, ${name.split(' ')[0]}`;
     }
-    applyBionicHoverEffects();
-    syncWithAtlas(); 
-}
 
+    applyBionicHoverEffects();
+}
+// Remove syncWithAtlas() as it contains fetch calls that reset your data
 function applyBionicHoverEffects() {
     const actionButtons = document.querySelectorAll('.btn-primary, .btn-secondary, #actionBtn, #summarizeBtn');
     actionButtons.forEach(btn => {
@@ -77,26 +86,13 @@ async function loadVisionModule() {
             </div>` : ''}
             <div id="visionLogs" style="margin-top: 20px; color: #00d2ff; font-weight: bold;">AI LENS: CALIBRATING...</div>
         </div>`;
-    
     await startCamera(currentFacingMode);
-
-    // Zoom Listener for mobile hardware
-    const zoomRange = document.getElementById('zoomRange');
-    if (zoomRange) {
-        zoomRange.oninput = (e) => {
-            if (track && track.getCapabilities().zoom) {
-                track.applyConstraints({ advanced: [{ zoom: e.target.value }] });
-            }
-        };
-    }
 }
 
 async function startCamera(mode) {
     if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); }
     try {
-        activeStream = await navigator.mediaDevices.getUserMedia({ 
-            video: { facingMode: mode, focusMode: 'continuous' } 
-        });
+        activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: mode } });
         const videoElement = document.getElementById('webcam');
         if (videoElement) { videoElement.srcObject = activeStream; }
         track = activeStream.getVideoTracks()[0];
@@ -127,20 +123,6 @@ async function startCamera(mode) {
             }, 3000);
         }
     } catch (e) { console.error("Camera Error:", e); }
-}
-
-// Mobile Hardware Functions
-async function switchCamera() {
-    currentFacingMode = (currentFacingMode === "user") ? "environment" : "user";
-    await startCamera(currentFacingMode);
-}
-
-async function toggleTorch() {
-    if (!track || !track.getCapabilities().torch) {
-        alert("Flash not supported on this camera."); return;
-    }
-    const currentTorch = track.getSettings().torch || false;
-    await track.applyConstraints({ advanced: [{ torch: !currentTorch }] });
 }
 
 /** 4. SUMMARIZATION & SYNC LOGIC **/
@@ -213,6 +195,10 @@ async function saveToHistory(rawText, summary) {
 }
 
 async function syncWithAtlas() {
+    // Only pull from cloud if local storage is empty to avoid overwriting deletions
+    let localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
+    if (localData.length > 0) return; 
+
     try {
         const response = await fetch('/api/data/history', {
             headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
@@ -220,12 +206,10 @@ async function syncWithAtlas() {
         if (response.ok) {
             const atlasData = await response.json();
             if (Array.isArray(atlasData)) {
-                // This line now forces the local storage to match the database exactly
                 localStorage.setItem('incept_memories', JSON.stringify(atlasData));
-                console.log("Neural Link: History Synced with Cloud.");
             }
         }
-    } catch (e) { console.log("Offline mode: Using local cache."); }
+    } catch (e) { console.log("Offline mode."); }
 }
 
 /** 5. AUDIO MODULE **/
@@ -303,4 +287,5 @@ if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('sw.js').then(() => console.log("Shield Active."));
     });
 }
+
 document.addEventListener('DOMContentLoaded', initDashboard);

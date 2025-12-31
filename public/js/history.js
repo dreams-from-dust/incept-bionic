@@ -7,22 +7,15 @@ if (window.speechSynthesis) { window.speechSynthesis.cancel(); }
 async function deleteMemory(id) {
     if (!confirm("Delete this memory?")) return;
     
-    // 1. DELETE FROM LOCAL
-    let localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
-    localData = localData.filter(item => (item._id || item.timestamp) !== id);
-    localStorage.setItem('incept_memories', JSON.stringify(localData));
-
-    // 2. DELETE FROM CLOUD (Atlas)
-    if (id && !String(id).startsWith('temp-')) {
-        try {
-            await fetch(`/api/data/history/${id}`, {
-                method: 'DELETE',
-                headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-            });
-        } catch (e) { console.warn("Cloud delete failed, but local is gone."); }
-    }
+    // 1. UI FEEDBACK: Get local data and filter out the selected memory
+    const localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
+    const updatedData = localData.filter(item => (item._id !== id && item.timestamp !== id && `temp-${localData.indexOf(item)}` !== id));
     
-    loadHistory();
+    // 2. PERMANENT REMOVAL FROM STORAGE
+    localStorage.setItem('incept_memories', JSON.stringify(updatedData));
+    
+    // 3. REFRESH UI
+    loadHistory(); 
 }
 
 async function loadHistory() {
@@ -31,7 +24,7 @@ async function loadHistory() {
 
     list.innerHTML = `<div style="text-align:center; padding: 40px; color: #00d2ff;"><i class="fas fa-sync fa-spin fa-2x"></i></div>`;
 
-    // SOURCE OF TRUTH: Use local storage only to prevent old cloud data from reappearing
+    // SOURCE OF TRUTH: Use local storage only
     let localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
 
     setTimeout(() => {
@@ -49,9 +42,9 @@ async function loadHistory() {
             card.className = "glass-panel history-card";
             card.style.marginBottom = "15px";
             
-            const memoryId = item._id || `temp-${i}`;
+            // Generate a consistent ID for deletion
+            const memoryId = item._id || item.timestamp || `temp-${i}`;
             
-            // FIX: Ensure timestamp displays correctly even if field name varies
             const timeDisplay = item.timestamp || new Date().toLocaleString();
 
             card.innerHTML = `
@@ -75,14 +68,8 @@ async function loadHistory() {
 async function clearAllHistory() {
     if (!confirm("Wipe ALL memories from storage? This cannot be undone.")) return;
 
-    localStorage.removeItem('incept_memories');
-
-    try {
-        await fetch('/api/data/history/clear', {
-            method: 'DELETE',
-            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-        });
-    } catch (e) { console.error("Cloud wipe error:", e); }
+    // Permanent Wipe from Javascript Storage
+    localStorage.setItem('incept_memories', JSON.stringify([]));
 
     loadHistory();
 }
@@ -93,7 +80,6 @@ function readAloud(i) {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     
-    // Using 'hi-IN' so words like "Karoge" and "Lagana" sound correct
     utterance.lang = 'hi-IN';
     utterance.rate = 0.9
     utterance.pitch = 1.1;

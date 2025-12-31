@@ -6,17 +6,29 @@
     <title>Incept | Start Your Journey</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css?v=1.1">
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/lucide@0.263.0"></script>
     <style>
-        /* Restoring Poppins just in case style.css fails */
         * { font-family: 'Poppins', sans-serif; }
         
-        /* Hover Effects - Instruction remembered */
-        #submitBtn, #toggleLink, #togglePasswordTrigger {
-            transition: all 0.3s ease;
+        /* FIXED HOVER: Removed background/box, keeping only text highlight */
+        #toggleLink {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            transition: color 0.3s ease, text-shadow 0.3s ease;
         }
-        #submitBtn:hover { filter: brightness(1.2); transform: translateY(-2px); cursor: pointer; }
-        #toggleLink:hover { color: #ffffff !important; text-shadow: 0 0 10px #00d2ff; }
+        #toggleLink:hover {
+            color: #ffffff !important;
+            text-shadow: 0 0 10px #00d2ff;
+            background: transparent !important; /* Ensures no black box */
+        }
+        
+        #submitBtn:hover { 
+            filter: brightness(1.2); 
+            cursor: pointer; 
+        }
+
+        .password-wrapper input { padding-right: 45px; }
     </style>
 </head>
 <body>
@@ -32,24 +44,21 @@
                 <div class="password-wrapper" style="position: relative; width: 100%;">
                     <input type="password" id="password" placeholder="Secure Password" required style="width: 100%;">
                     <span id="togglePasswordTrigger" onclick="togglePasswordVisibility()" 
-                          style="position: absolute; right: 15px; top: 50%; transform: translateY(-50%); cursor: pointer; opacity: 0.6;">
-                        <i data-lucide="eye" id="eyeIcon" style="width: 20px; color: #00d2ff;"></i>
+                          style="position: absolute; right: 15px; top: 50%; transform: translateY(-50%); cursor: pointer; z-index: 10;">
+                        <i id="eyeIcon" data-lucide="eye" style="width: 20px; color: #00d2ff;"></i>
                     </span>
                 </div>
 
                 <button type="submit" id="submitBtn" class="btn-primary">Initialize Incept</button>
             </form>
             
-            <p id="message" style="margin-top: 15px; font-size: 0.8rem; line-height: 1.5;"></p>
+            <p id="message" style="margin-top: 15px; font-size: 0.8rem; min-height: 20px;"></p>
             <p onclick="toggleAuth()" id="toggleLink" style="cursor:pointer; font-size: 0.8rem; margin-top: 15px; color: #00d2ff;">
                 Already have an account? Sign In
             </p>
         </div>
     </div>
-
     <script src="js/auth.js"></script>
-    <script>
-        lucide.createIcons();
-    </script>
+    <script>lucide.createIcons();</script>
 </body>
 </html>
