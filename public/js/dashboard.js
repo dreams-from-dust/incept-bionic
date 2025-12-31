@@ -21,6 +21,8 @@ function initDashboard() {
         greeting.innerText = `Welcome, ${name.split(' ')[0]}`;
     }
     applyBionicHoverEffects();
+    // Trigger a background sync on load to get memories from other devices
+    syncWithAtlas();
 }
 
 function applyBionicHoverEffects() {
@@ -101,7 +103,7 @@ async function startCamera(mode) {
     } catch (e) { console.error("Camera Error:", e); }
 }
 
-/** 4. LOCAL SUMMARIZATION LOGIC **/
+/** 4. SUMMARIZATION & SYNC LOGIC **/
 function generateLocalSummary(text) {
     const words = text.toLowerCase().replace(/[^\w\s]/g, '').split(/\s+/);
     const stopWords = ['the', 'is', 'at', 'which', 'on', 'and', 'a', 'to', 'in', 'i', 'am', 'was', 'for'];
@@ -152,11 +154,9 @@ function renderSummaryUI(summaryHtml, originalTranscript) {
     summarizeBtn.disabled = false;
 }
 
-/** UPDATED: DUAL STORAGE (FIXED LOGOUT & ATLAS SYNC) **/
+/** UPDATED: DUAL STORAGE SYNC (PC <-> PHONE) **/
 async function saveToHistory(rawText, summary) {
     const entryType = rawText.includes("DETECTED:") ? "Vision" : "Audio";
-    
-    // Data for Atlas (Let MongoDB generate the _id)
     const cloudMemory = {
         title: `${entryType} Memory`,
         transcript: rawText, 
@@ -164,31 +164,40 @@ async function saveToHistory(rawText, summary) {
         timestamp: new Date().toLocaleString()
     };
 
-    // 1. Save to LocalStorage (Immediate backup for History page)
+    // 1. Instant Local Save
     try {
         let localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
-        // For local storage, we add a temporary ID for UI tracking
-        localData.unshift({ ...cloudMemory, _id: "local-" + Date.now() });
-        localStorage.setItem('incept_memories', JSON.stringify(localData));
-        console.log("Memory secured locally.");
-    } catch (e) {
-        console.error("Storage Error:", e);
-    }
+        localData.unshift({ ...cloudMemory, _id: "temp-" + Date.now() });
+        localStorage.setItem('incept_memories', JSON.stringify(localData.slice(0, 50))); // Keep last 50 locally
+    } catch (e) { console.error("Local Save Error:", e); }
 
-    // 2. Save to MongoDB Atlas (Cloud Sync)
+    // 2. Atlas Cloud Save
     try {
-        const response = await fetch('/api/data/history', {
+        await fetch('/api/data/history', {
             method: 'POST',
             headers: { 
                 'Authorization': `Bearer ${localStorage.getItem('token')}`,
                 'Content-Type': 'application/json' 
             },
-            body: JSON.stringify(cloudMemory) // Sent without manual _id
+            body: JSON.stringify(cloudMemory)
         });
-        if (response.ok) console.log("Memory successfully stored in Atlas.");
-    } catch (e) {
-        console.warn("Cloud sync failed. Local copy is safe.");
-    }
+    } catch (e) { console.warn("Atlas sync pending."); }
+}
+
+/** NEW: Background Sync to pull PC data to Phone **/
+async function syncWithAtlas() {
+    try {
+        const response = await fetch('/api/data/history', {
+            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        });
+        if (response.ok) {
+            const atlasData = await response.json();
+            if (atlasData.length > 0) {
+                localStorage.setItem('incept_memories', JSON.stringify(atlasData));
+                console.log("Neural Link: Cloud memories synced to local device.");
+            }
+        }
+    } catch (e) { console.log("Neural Link: Working in offline mode."); }
 }
 
 /** 5. AUDIO MODULE **/
@@ -207,9 +216,7 @@ function loadAudioModule() {
     document.getElementById('actionBtn').style.display = "block";
     document.getElementById('actionBtn').innerHTML = '<i class="fas fa-microphone"></i> Start Voice Link';
     document.getElementById('actionBtn').style.backgroundColor = "";
-    
     document.getElementById('summarizeBtn').style.display = "none";
-    
     applyBionicHoverEffects();
 }
 
@@ -266,10 +273,8 @@ function stopAllSensors() {
 
 function toggleSidebar() { document.getElementById('sideNav')?.classList.toggle('active'); }
 
-/** FIXED LOGOUT: Protects local memories **/
 function logout() { 
     window.speechSynthesis.cancel();
-    // Only remove session-specific data
     localStorage.removeItem('token');
     localStorage.removeItem('userName'); 
     window.location.href = 'index.html'; 
@@ -277,11 +282,10 @@ function logout() {
 
 (function protectRoute() { if (!localStorage.getItem('token')) { window.location.href = 'index.html'; } })();
 
-/** 6. SERVICE WORKER REGISTRATION **/
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => { 
         navigator.serviceWorker.register('sw.js').then(() => {
-            console.log("Neural Link: Offline Shield Active (sw.js).");
+            console.log("Neural Link: Offline Shield Active.");
         }).catch(err => console.error("SW Registration failed:", err)); 
     });
 }
