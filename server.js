@@ -7,13 +7,15 @@ const path = require('path');
 const app = express();
 const dbURI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/inceptDB";
 
-// DATABASE: Serverless optimized connection
-let isConnected = false;
+// SERVERLESS OPTIMIZED: Uses mongoose.connection.readyState
 const connectDB = async () => {
-    if (isConnected) return;
+    // 1 = connected, 2 = connecting
+    if (mongoose.connection.readyState >= 1) return;
+    
     try {
-        await mongoose.connect(dbURI);
-        isConnected = true;
+        await mongoose.connect(dbURI, {
+            serverSelectionTimeoutMS: 5000, // Crash quickly if Atlas is down
+        });
         console.log("Atlas Connected");
     } catch (err) {
         console.error("DB Error:", err);
@@ -23,11 +25,9 @@ const connectDB = async () => {
 app.use(express.json({ limit: '10mb' }));
 app.use(cors());
 
-// Middleware to connect DB before any API call
+// Middleware: Connects DB before any request
 app.use(async (req, res, next) => {
-    if (req.path.startsWith('/api/')) {
-        await connectDB();
-    }
+    await connectDB();
     next();
 });
 
@@ -55,5 +55,5 @@ if (process.env.NODE_ENV !== 'production') {
     app.listen(PORT, () => console.log(`Active on ${PORT}`));
 }
 
-// CRITICAL: This must be here for Vercel
+// CRITICAL: Must export for Vercel
 module.exports = app;
