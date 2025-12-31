@@ -47,7 +47,7 @@ async function loadHistory() {
         list.innerHTML = "";
         
         if (localData.length === 0) {
-            list.innerHTML = "<p style='color:#888; text-align:center; padding: 20px;'>No memories found. Try recording something on your PC first.</p>";
+            list.innerHTML = "<p style='color:#888; text-align:center; padding: 20px;'>No memories found in your bionic history.</p>";
             return;
         }
 
