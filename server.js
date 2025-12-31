@@ -34,9 +34,13 @@ app.get('/*', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
+// FIXED: This part prevents Vercel from crashing
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-    console.log(`Server active on port ${PORT}`);
-});
+if (process.env.NODE_ENV !== 'production') {
+    app.listen(PORT, () => {
+        console.log(`Server active on port ${PORT}`);
+    });
+}
 
+// REQUIRED: This allows your vercel.json to communicate with this file
 module.exports = app;
