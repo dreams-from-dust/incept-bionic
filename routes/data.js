@@ -58,4 +58,14 @@ router.get('/history', auth, async (req, res) => {
     }
 }); 
 
+// Add this to your routes/data.js
+router.delete('/clear', authMiddleware, async (req, res) => {
+    try {
+        await Memory.deleteMany({ userId: req.user.id });
+        res.json({ msg: "All memories deleted" });
+    } catch (err) {
+        res.status(500).send("Server Error");
+    }
+});
+
 module.exports = router;
