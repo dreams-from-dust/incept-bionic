@@ -1,38 +1,55 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Incept | Start Your Journey</title>
-    <link rel="manifest" href="/manifest.json">
-    <link rel="icon" type="image/png" href="/icons/icon-512.png">
-    <link rel="apple-touch-icon" href="/icons/icon-512.png">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#00d2ff">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css?v=1.1">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Restoring Poppins just in case style.css fails */
+        * { font-family: 'Poppins', sans-serif; }
+        
+        /* Hover Effects - Instruction remembered */
+        #submitBtn, #toggleLink, #togglePasswordTrigger {
+            transition: all 0.3s ease;
+        }
+        #submitBtn:hover { filter: brightness(1.2); transform: translateY(-2px); cursor: pointer; }
+        #toggleLink:hover { color: #ffffff !important; text-shadow: 0 0 10px #00d2ff; }
+    </style>
 </head>
-
 <body>
     <div class="container">
         <div class="glass-card">
             <h1 id="formTitle">INCEPT</h1>
             <p id="formSub">Initialize your bionic profile to begin.</p>
 
-            <form id="authForm">
+            <form id="authForm" novalidate>
                 <input type="text" id="name" placeholder="Full Name" required>
                 <input type="email" id="email" placeholder="Email Address" required>
-                <input type="password" id="password" placeholder="Secure Password" required>
+                
+                <div class="password-wrapper" style="position: relative; width: 100%;">
+                    <input type="password" id="password" placeholder="Secure Password" required style="width: 100%;">
+                    <span id="togglePasswordTrigger" onclick="togglePasswordVisibility()" 
+                          style="position: absolute; right: 15px; top: 50%; transform: translateY(-50%); cursor: pointer; opacity: 0.6;">
+                        <i data-lucide="eye" id="eyeIcon" style="width: 20px; color: #00d2ff;"></i>
+                    </span>
+                </div>
 
                 <button type="submit" id="submitBtn" class="btn-primary">Initialize Incept</button>
             </form>
-            <p id="message"></p>
-            <p onclick="toggleAuth()" id="toggleLink"
-                style="cursor:pointer; font-size: 0.8rem; margin-top: 15px; color: #00d2ff;">Already have an account?
-                Sign In</p>
+            
+            <p id="message" style="margin-top: 15px; font-size: 0.8rem; line-height: 1.5;"></p>
+            <p onclick="toggleAuth()" id="toggleLink" style="cursor:pointer; font-size: 0.8rem; margin-top: 15px; color: #00d2ff;">
+                Already have an account? Sign In
+            </p>
         </div>
     </div>
-    <script src="js/auth.js"></script>
-</body>
 
+    <script src="js/auth.js"></script>
+    <script>
+        lucide.createIcons();
+    </script>
+</body>
 </html>

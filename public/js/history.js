@@ -1,111 +1,141 @@
-// Add this to the very top of dashboard.js and history.js
+/** 1. SECURITY & INITIALIZATION **/
 (function protectRoute() {
-    const token = localStorage.getItem('token');
-    if (!token) {
-        // No token found? Redirect to login
-        window.location.href = 'index.html';
+    if (!localStorage.getItem('token')) { 
+        window.location.href = 'index.html'; 
     }
 })();
 
-window.speechSynthesis.cancel();
+if (window.speechSynthesis) { 
+    window.speechSynthesis.cancel(); 
+}
 
-window.addEventListener('beforeunload', () => {
-    window.speechSynthesis.cancel();
-});
-
+/** 2. DATA LOADING LOGIC **/
 async function loadHistory() {
     const list = document.getElementById('historyList');
     if (!list) return;
 
-    list.innerHTML = "<p>Accessing Bionic Memories...</p>";
+    list.innerHTML = `
+        <div style="text-align:center; padding: 40px; color: #00d2ff;">
+            <i class="fas fa-sync fa-spin fa-2x"></i>
+            <p style="margin-top: 15px; font-family: monospace; letter-spacing: 1px;">ACCESSING BIONIC MEMORIES...</p>
+        </div>`;
 
-    try {
-        const res = await fetch('/api/data/history', {
-            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-        });
+    const data = JSON.parse(localStorage.getItem('incept_memories') || "[]");
 
-        // FIX: If the token is bad, tell the user instead of staying stuck
-        if (res.status === 401) {
-            list.innerHTML = "<p style='color:#ff4444'>Authentication Failed. Please Logout and Login again.</p>";
+    setTimeout(() => {
+        list.innerHTML = "";
+        
+        if (data.length === 0) {
+            list.innerHTML = "<p style='color:#888; text-align:center; padding: 20px;'>No memories found in the Neural Core.</p>";
             return;
         }
+        
+        data.forEach((item, i) => {
+            const summaryKeywords = item.content || "";
+            const fullTranscript = item.transcript || "No transcript available.";
+            
+            const card = document.createElement('div');
+            card.className = "glass-panel history-card";
+            card.style.marginBottom = "15px";
+            
+            card.innerHTML = `
+                <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                    <strong style="color: #00d2ff; font-size: 0.9rem;">
+                        <i class="fas fa-microchip"></i> ${item.title || "Memory Entry"}
+                    </strong>
+                    <button class="btn-danger" onclick="deleteMemory('${item._id}')" 
+                            style="width: 35px; height: 35px; border-radius: 5px; display: flex; align-items: center; justify-content: center;">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+                <div style="color: #555; font-size: 0.7rem; margin-top: -10px; margin-bottom: 10px;">TIMESTAMP: ${item.timestamp || 'N/A'}</div>
+                
+                <div style="color: #00d2ff; font-size: 0.75rem; margin-bottom: 5px; font-weight: bold;">ANALYSIS:</div>
+                <div style="color: #fff; font-size: 0.85rem; line-height: 1.4; margin-bottom: 15px; padding-left: 10px; border-left: 2px solid #00d2ff;">
+                    ${summaryKeywords}
+                </div>
 
-        const data = await res.json();
-        // ... rest of your code// This is now an array of saveSummaries
+                <div style="color: #00d2ff; font-size: 0.75rem; margin-bottom: 5px; font-weight: bold;">FULL TRANSCRIPT:</div>
+                <div class="summary-text" id="text-${i}" style="color: #ccc; font-size: 0.9rem; line-height: 1.5; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 5px;">
+                    ${fullTranscript}
+                </div>
 
-        if (res.ok && Array.isArray(data)) {
-            list.innerHTML = "";
-            data.forEach((item, i) => {
-    const content = item.content || "No content found.";
-    // This only replaces dashes (-) and asterisks (*) if they are at the start of a line
-const formattedText = content
-    .replace(/^\s*[\*\-]\s*/gm, '<br>• ') // Targets * or - at start of lines only
-    .replace(/^(<br>• )/, '• '); // Removes the very first line break for a clean top look
-    
-    const card = document.createElement('div');
-    card.className = "glass-panel";
-    
-    // Updated structure to align Title and Delete button to the edges
-    card.innerHTML = `
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-            <strong style="color: #00d2ff; font-size: 0.9rem;">
-                <i class="fas fa-microchip"></i> ${item.title || "Incept Note"}
-            </strong>
-            <button class="btn-danger" onclick="deleteMemory('${item._id}')" 
-                    style="width: 35px; height: 35px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 5px;">
-                <i class="fas fa-trash" style="font-size: 0.8rem;"></i>
-            </button>
-        </div>
-        <div class="summary-text" id="text-${i}">${formattedText}</div>
-        <button class="btn-primary" onclick="readAloud(${i})" style="width: 100%; height: 40px; margin-top: 10px;">
-            Read Summary
-        </button>
-    `;
-    list.appendChild(card);
-});
-        } else {
-            list.innerHTML = "<p style='color:#ff4444'>No memories found.</p>";
-        }
-    } catch (e) {
-        list.innerHTML = "<p style='color:#ff4444'>Sync Error. Check Neural Link.</p>";
-    }
+                <button class="btn-primary" id="read-btn-${i}" onclick="readAloud(${i})" style="width: 100%; height: 40px; margin-top: 15px; font-weight: bold;">
+                    <i class="fas fa-volume-up"></i> Read Transcript
+                </button>`;
+            
+            list.appendChild(card);
+        });
+        
+        applyHistoryHoverEffects();
+    }, 400);
 }
 
-function goBackToHub() {
-    window.speechSynthesis.cancel();
-    window.location.href = 'dashboard.html';
-}
-
-function readAloud(i) {
-    const text = document.getElementById(`text-${i}`).innerText;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 0.9;
-    window.speechSynthesis.speak(utterance);
-}
-
-async function deleteMemory(id) {
-    if (!confirm("Delete this memory?")) return;
-    // FIXED: Removed localhost
-    const res = await fetch(`/api/data/history/${id}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+/** 3. UI EFFECTS **/
+function applyHistoryHoverEffects() {
+    const btns = document.querySelectorAll('.btn-primary, .btn-danger');
+    btns.forEach(btn => {
+        btn.onmouseover = () => { btn.style.transform = "scale(1.03)"; btn.style.filter = "brightness(1.2)"; };
+        btn.onmouseout = () => { btn.style.transform = "scale(1)"; btn.style.filter = "brightness(1)"; };
     });
-    if (res.ok) loadHistory();
 }
 
-function clearAllHistory() {
-    // Check if the Modal/Pop-up exists in your HTML
-    const modal = document.getElementById('clearModal');
-    if (modal) {
-        modal.style.display = 'flex'; // Or 'block'
+/** 4. ACTIONS **/
+function deleteMemory(id) {
+    if (!confirm("Permanently delete this memory?")) return;
+    let data = JSON.parse(localStorage.getItem('incept_memories') || "[]");
+    data = data.filter(item => item._id !== id);
+    localStorage.setItem('incept_memories', JSON.stringify(data));
+    loadHistory();
+}
+
+/** THE FIX: ENHANCED ROMAN URDU PRONUNCIATION **/
+function readAloud(i) {
+    const btn = document.getElementById(`read-btn-${i}`);
+    const text = document.getElementById(`text-${i}`)?.innerText;
+    if (!text) return;
+
+    if (window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        btn.innerHTML = '<i class="fas fa-volume-up"></i> Read Transcript';
+        btn.style.background = "";
     } else {
-        // Fallback to browser alert if you don't have a custom modal
-        if (confirm("Are you sure you want to wipe all Bionic Memories?")) {
-            executeClear();
+        const utterance = new SpeechSynthesisUtterance(text);
+        
+        // Check for Urdu script vs Roman Urdu
+        const hasUrduScript = /[\u0600-\u06FF]/.test(text);
+        const romanUrduKeywords = /\b(maine|logon|ko|aksar|kahate|hue|suna|hai|unhen|kaisa|kar|raha)\b/i;
+
+        if (hasUrduScript) {
+            utterance.lang = 'ur-PK';
+            utterance.rate = 0.8;
+        } else if (romanUrduKeywords.test(text)) {
+            // This forces the browser to use a Regional Voice (English-India/Pakistan)
+            // It is much better at pronouncing "Maine" and "Logon" than the US voice.
+            utterance.lang = 'en-IN'; 
+            utterance.rate = 0.75; // Slower speed is CRITICAL for correct Roman Urdu
+            utterance.pitch = 0.9; // Lower pitch sounds less robotic
+        } else {
+            utterance.lang = 'en-US';
+            utterance.rate = 1.0;
         }
+
+        // Specifically find a South Asian voice if available in the system
+        const voices = window.speechSynthesis.getVoices();
+        const regionalVoice = voices.find(v => v.lang.includes('IN') || v.lang.includes('PK'));
+        if (regionalVoice) { utterance.voice = regionalVoice; }
+
+        utterance.onstart = () => {
+            btn.innerHTML = '<i class="fas fa-stop"></i> Stop Reading';
+            btn.style.background = "#ff4444";
+        };
+        utterance.onend = () => {
+            btn.innerHTML = '<i class="fas fa-volume-up"></i> Read Transcript';
+            btn.style.background = "";
+        };
+        
+        window.speechSynthesis.speak(utterance);
     }
 }
 
-// Ensure history loads when page opens
-loadHistory();
+document.addEventListener('DOMContentLoaded', loadHistory);

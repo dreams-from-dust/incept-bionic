@@ -6,25 +6,39 @@ const path = require('path');
 
 const app = express();
 
-// 1. DATABASE CONNECTION SWITCH
+// --- QUOTA SAFETY LOGIC ---
+let globalQuotaCooldown = false;
+app.use((req, res, next) => {
+    if (req.path === '/api/data/summarize' && globalQuotaCooldown) {
+        return res.status(429).json({ msg: "Neural Link is cooling down. Please wait 60s." });
+    }
+    next();
+});
+// --------------------------
+
 const dbURI = process.env.MONGO_URI || "mongodb://localhost:27017/inceptDB";
 
 mongoose.connect(dbURI)
-    .then(() => console.log(`Connected to: ${process.env.MONGO_URI ? 'MongoDB Atlas (Cloud)' : 'Local MongoDB'}`))
+    .then(() => console.log(`Connected to: ${process.env.MONGO_URI ? 'MongoDB Atlas' : 'Local MongoDB'}`))
     .catch(err => console.error("Database connection error:", err));
 
-// 2. MIDDLEWARE
 app.use(express.json());
 app.use(cors());
-
-// 3. STATIC FILES (CSS, JS, Images)
 app.use(express.static(path.join(__dirname, 'public')));
 
-// 4. API ROUTES
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/data', require('./routes/data'));
 
-// 5. THE "NOT FOUND" & FRONTEND ROUTING
+// Route for summarizing logic to handle cooldown (placed before standard routes)
+app.post('/api/data/summarize/status', (req, res) => {
+    if (req.body.errorType === 'QUOTA_EXCEEDED') {
+        globalQuotaCooldown = true;
+        console.log("API QUOTA REACHED. Cooling down system for 60s...");
+        setTimeout(() => { globalQuotaCooldown = false; }, 60000);
+    }
+    res.sendStatus(200);
+});
+
 app.get('/auth.html', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'auth.html'));
 });
@@ -33,14 +47,12 @@ app.use((req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-// IMPORTANT: PORT must be handled this way for Vercel
 const PORT = process.env.PORT || 5000;
 if (process.env.NODE_ENV !== 'production') {
     app.listen(PORT, () => {
         console.log(`Incept Server active`);
-        console.log(`Local Link: http://localhost:${PORT}`); // This becomes clickable in VS Code
+        console.log(`Local Link: http://localhost:${PORT}`);
     });
 }
 
-// THE MISSING PIECE: Export for Vercel
 module.exports = app;

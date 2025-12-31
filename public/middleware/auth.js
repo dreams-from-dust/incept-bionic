@@ -8,10 +8,8 @@ module.exports = function (req, res, next) {
     }
 
     try {
-        const token = authHeader.split(' ')[1]; // Get token after the space
+        const token = authHeader.split(' ')[1];
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        
-        // This must match the payload { user: { id: ... } } in your routes
         req.user = decoded.user; 
         next();
     } catch (err) {

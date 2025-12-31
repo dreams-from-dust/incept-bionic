@@ -1,78 +1,98 @@
 let isLogin = false;
 
-/**
- * Toggles between Sign In and Sign Up modes
- */
-function toggleAuth() {
+// Global Toggles
+window.toggleAuth = function() {
     isLogin = !isLogin;
-    document.getElementById('formTitle').innerText = isLogin ? "INCEPT LOGIN" : "INCEPT SIGNUP";
-    document.getElementById('name').style.display = isLogin ? 'none' : 'block';
-    document.getElementById('name').required = !isLogin;
+    const formTitle = document.getElementById('formTitle');
+    const nameInput = document.getElementById('name');
+    const submitBtn = document.getElementById('submitBtn');
+    const toggleLink = document.getElementById('toggleLink');
+    const msg = document.getElementById('message');
 
-    document.getElementById('submitBtn').innerText = isLogin ? "Sign In" : "Initialize Incept";
-    document.getElementById('toggleLink').innerText = isLogin ? "New here? Create Account" : "Already have an account? Sign In";
-}
+    if (msg) msg.innerText = ""; 
 
-// PWA Service Worker Registration
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js')
-            .then(reg => console.log('Incept Bionic: SW registered'))
-            .catch(err => console.error('SW failed:', err));
-    });
-}
+    formTitle.innerText = isLogin ? "INCEPT LOGIN" : "INCEPT SIGNUP";
+    nameInput.style.display = isLogin ? 'none' : 'block';
+    nameInput.required = !isLogin;
+    submitBtn.innerText = isLogin ? "Sign In" : "Initialize Incept";
+    toggleLink.innerText = isLogin ? "New here? Create Account" : "Already have an account? Sign In";
+};
 
-/**
- * Form Submission Logic
- */
-document.getElementById('authForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
+window.togglePasswordVisibility = function() {
+    const passwordInput = document.getElementById('password');
+    const eyeIcon = document.getElementById('eyeIcon');
     
-    // Use relative paths for Vercel compatibility
-    const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
-
-    const formData = {
-        email: document.getElementById('email').value,
-        password: document.getElementById('password').value
-    };
-
-    if (!isLogin) {
-        formData.name = document.getElementById('name').value;
-        formData.accessibilityMode = "Universal"; 
+    if (passwordInput.type === 'password') {
+        passwordInput.type = 'text';
+        eyeIcon.setAttribute('data-lucide', 'eye-off');
+    } else {
+        passwordInput.type = 'password';
+        eyeIcon.setAttribute('data-lucide', 'eye');
     }
+    if (window.lucide) lucide.createIcons();
+};
 
-    try {
-        const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(formData)
-        });
+// Form Event Listener
+document.addEventListener('DOMContentLoaded', () => {
+    const authForm = document.getElementById('authForm');
+    if (!authForm) return;
 
-        const data = await response.json();
+    authForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const msg = document.getElementById('message');
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value;
 
-        if (response.ok) {
-            // CRITICAL: Clear old storage first to avoid 401 token conflicts
-            localStorage.clear();
+        // Validation Rules
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
 
-            // Save the new valid token (Clean format)
-            localStorage.setItem('token', data.token);
-            localStorage.setItem('userName', data.user?.name || "Bionic User");
-            localStorage.setItem('userMode', 'Universal');
+        let errors = [];
 
-            // Success Feedback
-            const msg = document.getElementById('message');
-            msg.style.color = "#00d2ff";
-            msg.innerText = "Access Granted! Connecting Hub...";
-            
-            // Redirect to the dashboard
-            setTimeout(() => { window.location.href = 'dashboard.html'; }, 1500);
-        } else {
-            const msg = document.getElementById('message');
-            msg.style.color = "#ff4444";
-            msg.innerText = data.msg || "Authentication Failed";
+        // 1. Check Email format
+        if (!emailRegex.test(email)) {
+            errors.push("Email is missing @ or invalid");
         }
-    } catch (err) {
-        console.error("Neural Link Error:", err);
-        document.getElementById('message').innerText = "Neural Link: Server connection failed.";
-    }
+
+        // 2. Check Password format (Only if in Signup mode)
+        if (!isLogin && !passwordRegex.test(password)) {
+            errors.push("Password too weak (needs Upper, Lower, Num, Symbol)");
+        }
+
+        // 3. IF BOTH ARE INVALID, SHOW BOTH AT ONCE
+        if (errors.length > 0) {
+            msg.style.color = "#ff4444";
+            msg.innerText = "Error: " + errors.join(" & ");
+            return; 
+        }
+
+        msg.style.color = "#00d2ff";
+        msg.innerText = "Connecting...";
+
+        try {
+            const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    email, 
+                    password, 
+                    name: isLogin ? undefined : document.getElementById('name').value 
+                })
+            });
+
+            const data = await response.json();
+            if (response.ok) {
+                localStorage.setItem('token', data.token);
+                window.location.href = 'dashboard.html';
+            } else {
+                msg.style.color = "#ff4444";
+                msg.innerText = data.msg;
+            }
+        } catch (err) {
+            msg.style.color = "#ff4444";
+            msg.innerText = "Server Error: Link failed.";
+        }
+    });
 });

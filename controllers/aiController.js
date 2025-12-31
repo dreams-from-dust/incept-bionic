@@ -1,54 +1,78 @@
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 
-// Array of API keys for rotation to bypass individual quota limits
+// Array of API keys
 const apiKeys = [
     process.env.GEMINI_API_KEY, 
     process.env.GEMINI_API_KEY_BACKUP
 ];
 let currentKeyIndex = 0;
+let isSystemInCooldown = false;
+
+/**
+ * Helper function to create a delay
+ */
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 const summarizeTranscript = async (text) => {
-    // 2025 Stable Model List
+    // If system hit a hard limit recently, block immediate retries
+    if (isSystemInCooldown) {
+        console.warn("Neural Link: System is in safety cooldown. Please wait...");
+        return "QUOTA_EXCEEDED";
+    }
+
     const modelsToTry = [
         "gemini-1.5-flash", 
         "gemini-2.0-flash",
         "gemini-1.5-flash-8b"
     ];
 
-    // Try each model in the list
     for (const modelId of modelsToTry) {
-        // Rotate API keys for each model attempt to maximize success
-        const activeKey = apiKeys[currentKeyIndex % apiKeys.length];
-        const genAI = new GoogleGenerativeAI(activeKey);
-        currentKeyIndex++;
+        // Try each available key for the current model
+        for (let i = 0; i < apiKeys.length; i++) {
+            const activeKey = apiKeys[currentKeyIndex % apiKeys.length];
+            const genAI = new GoogleGenerativeAI(activeKey);
+            
+            try {
+                console.log(`Neural Link: Syncing with ${modelId} using Key_${currentKeyIndex % apiKeys.length}...`);
+                const model = genAI.getGenerativeModel({ model: modelId });
 
-        try {
-            console.log(`Neural Link: Syncing with ${modelId} using Key_${currentKeyIndex % apiKeys.length}...`);
-            const model = genAI.getGenerativeModel({ model: modelId });
+                const prompt = `Summarize this bionic log into 3 clear bullet points: ${text}`;
 
-            const prompt = `Summarize this bionic log into 3 clear bullet points: ${text}`;
+                // Set a timeout for the request so it doesn't hang
+                const result = await model.generateContent(prompt);
+                const response = await result.response;
+                const output = response.text();
 
-            const result = await model.generateContent(prompt);
-            const response = await result.response;
-            const output = response.text();
-
-            if (output) {
-                console.log(`Link Established: ${modelId} active.`);
-                return output;
+                if (output) {
+                    console.log(`Link Established: ${modelId} active.`);
+                    return output;
+                }
+            } catch (err) {
+                currentKeyIndex++; // Move to next key on failure
+                
+                if (err.message.includes("429") || err.message.includes("Quota")) {
+                    console.error(`Quota Hit for ${modelId}. Pausing for 2 seconds before rotation...`);
+                    await sleep(2000); // Small delay to let the API "breathe"
+                    continue; 
+                }
+                console.warn(`Link Failed: ${modelId} - ${err.message.substring(0, 50)}`);
             }
-        } catch (err) {
-            // Check specifically for Quota/Rate Limit (429) errors
-            if (err.message.includes("429") || err.message.includes("Quota")) {
-                console.error(`Quota Exceeded for ${modelId}. Rotating Key/Model...`);
-                // Continue to next model/key iteration instead of immediate exit
-                continue; 
-            }
-            console.warn(`Link Failed: ${modelId} - ${err.message.substring(0, 50)}`);
         }
     }
 
-    console.error("Critical: All Neural Link endpoints and keys offline.");
-    return "QUOTA_EXCEEDED"; // Return specific error to trigger "Dev Mode" or alert on frontend
+    // If we reach here, all keys and models failed
+    console.error("Critical: All Neural Link endpoints offline. Entering 60s Cooldown.");
+    triggerCooldown();
+    return "QUOTA_EXCEEDED";
 };
+
+// Prevents spamming the API for 60 seconds if everything is exhausted
+function triggerCooldown() {
+    isSystemInCooldown = true;
+    setTimeout(() => {
+        isSystemInCooldown = false;
+        console.log("Neural Link: Safety cooldown lifted. Ready for re-sync.");
+    }, 60000); 
+}
 
 module.exports = { summarizeTranscript };

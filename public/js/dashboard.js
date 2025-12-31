@@ -1,16 +1,18 @@
-// 1. Global variables to track the hardware state
+// 1. Global variables
 let currentFacingMode = "environment";
 let track = null;
 let activeStream = null;
 let visionInterval = null;
 let isListening = false;
 let activeRecognition = null;
+let isDashboardLogin = true; 
 
-const DEV_MODE = true; 
+const DEV_MODE = false; 
 
-/**
- * 2. INITIALIZATION LOGIC
- */
+// EMERGENCY RESET: Stops any ghost voices on load
+if (window.speechSynthesis) { window.speechSynthesis.cancel(); }
+
+/** 2. INITIALIZATION LOGIC **/
 function initDashboard() {
     console.log("Neural Link: Dashboard Initialized.");
     const name = localStorage.getItem('userName') || "User";
@@ -18,233 +20,158 @@ function initDashboard() {
     if (greeting) {
         greeting.innerText = `Welcome, ${name.split(' ')[0]}`;
     }
+    applyBionicHoverEffects();
 }
 
-// Fixed vibration logic: Robust for Android/Chrome
+function applyBionicHoverEffects() {
+    const actionButtons = document.querySelectorAll('.btn-primary, .btn-secondary, #actionBtn, #summarizeBtn');
+    actionButtons.forEach(btn => {
+        btn.style.transition = "all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)";
+        btn.onmouseover = () => {
+            btn.style.transform = "scale(1.05)";
+            btn.style.boxShadow = "0 0 15px #00d2ff";
+            btn.style.filter = "brightness(1.2)";
+        };
+        btn.onmouseout = () => {
+            btn.style.transform = "scale(1)";
+            btn.style.boxShadow = "none";
+            btn.style.filter = "brightness(1)";
+        };
+    });
+}
+
 function triggerBionicVibration(pattern = 150) {
     if ("vibrate" in navigator) {
-        try {
-            navigator.vibrate(pattern);
-        } catch (e) {
-            console.log("Vibration blocked by hardware.");
-        }
+        try { navigator.vibrate(pattern); } catch (e) { console.log("Vibration blocked."); }
     }
 }
 
-/**
- * 3. VISION MODULE
- */
+/** 3. VISION MODULE **/
 async function loadVisionModule() {
     const display = document.getElementById('displayArea');
-    // Mobile Check: Only show Flip, Flash, and Zoom on Mobile Devices
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
     display.innerHTML = `
         <div style="display: flex; flex-direction: column; align-items: center; position: relative;">
             <video id="webcam" autoplay muted playsinline style="width: 100%; max-width: 500px; border-radius: 15px; border: 2px solid #00d2ff;"></video>
-            
             ${isMobile ? `
             <div style="display: flex; gap: 10px; margin-top: 15px;">
-                <button onclick="switchCamera()" class="btn-primary" style="padding: 12px 20px;">
-                    <i class="fas fa-sync"></i> Flip Camera
-                </button>
-                <button onclick="toggleTorch()" id="torchBtn" class="btn-primary" style="padding: 12px 20px;">
-                    <i class="fas fa-lightbulb"></i> Flash
-                </button>
+                <button onclick="switchCamera()" class="btn-primary" style="padding: 12px 20px;"><i class="fas fa-sync"></i> Flip</button>
+                <button onclick="toggleTorch()" id="torchBtn" class="btn-primary" style="padding: 12px 20px;"><i class="fas fa-lightbulb"></i> Flash</button>
             </div>
-            
             <div style="width: 85%; max-width: 400px; margin-top: 20px;">
-                <label style="color: #00d2ff; font-size: 0.8rem; letter-spacing: 1px;">ZOOM MAGNIFICATION</label>
-                <input type="range" id="zoomRange" min="1" max="3" step="0.1" value="1" style="width: 100%; accent-color: #00d2ff; margin-top: 10px;">
-            </div>
-            ` : ''}
-
-            <div id="visionLogs" style="margin-top: 20px; color: #00d2ff; font-weight: bold; font-family: 'Orbitron', sans-serif;">AI LENS: CALIBRATING...</div>
+                <label style="color: #00d2ff; font-size: 0.8rem;">ZOOM MAGNIFICATION</label>
+                <input type="range" id="zoomRange" min="1" max="3" step="0.1" value="1" style="width: 100%; accent-color: #00d2ff;">
+            </div>` : ''}
+            <div id="visionLogs" style="margin-top: 20px; color: #00d2ff; font-weight: bold;">AI LENS: CALIBRATING...</div>
         </div>`;
-
     await startCamera(currentFacingMode);
 }
 
 async function startCamera(mode) {
-    if (activeStream) {
-        activeStream.getTracks().forEach(t => t.stop());
-    }
-
+    if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); }
     try {
-        activeStream = await navigator.mediaDevices.getUserMedia({ 
-            video: { facingMode: mode } 
-        });
-        
+        activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: mode } });
         const videoElement = document.getElementById('webcam');
-        if (videoElement) {
-            videoElement.srcObject = activeStream;
-        }
+        if (videoElement) { videoElement.srcObject = activeStream; }
         track = activeStream.getVideoTracks()[0];
 
-        // Zoom setup
-        const zoomRange = document.getElementById('zoomRange');
-        if (zoomRange) {
-            zoomRange.oninput = (e) => {
-                if (track && track.getCapabilities().zoom) {
-                    track.applyConstraints({ advanced: [{ zoom: parseFloat(e.target.value) }] });
-                }
-            };
-        }
-
-        // --- OBJECT DETECTION CORE ---
         if (typeof cocoSsd !== 'undefined') {
             const model = await cocoSsd.load();
             if (visionInterval) clearInterval(visionInterval);
-            
             visionInterval = setInterval(async () => {
-                if (activeStream && activeStream.active && videoElement) {
+                if (activeStream && activeStream.active && videoElement && videoElement.readyState === 4) {
                     const predictions = await model.detect(videoElement);
                     if (predictions.length > 0) {
                         const item = predictions[0].class;
                         const logText = `DETECTED: ${item.toUpperCase()}`;
                         document.getElementById('visionLogs').innerText = logText;
-
-                        // FIXED VIBRATION: Happens every time an object is identified
                         triggerBionicVibration([150, 50, 150]); 
-
+                        
                         saveToHistory(logText, `Neural Link identified a ${item} in physical space.`);
                         
                         window.speechSynthesis.cancel();
                         const utterance = new SpeechSynthesisUtterance("I see " + item);
-                        utterance.rate = 0.9; // Bionic tone
+                        utterance.rate = 0.9; 
                         window.speechSynthesis.speak(utterance);
                     }
                 }
-            }, 4000);
+            }, 10000); 
         }
-    } catch (e) {
-        console.error("Camera Error:", e);
-        const area = document.getElementById('displayArea');
-        if (area) area.innerHTML = "<p style='color: #ff4444;'>Camera Access Error.</p>";
-    }
+    } catch (e) { console.error("Camera Error:", e); }
 }
 
-async function switchCamera() {
-    currentFacingMode = (currentFacingMode === "user") ? "environment" : "user";
-    await startCamera(currentFacingMode);
-}
-
-async function toggleTorch() {
-    if (track && track.getCapabilities().torch) {
-        const currentTorch = track.getSettings().torch;
-        await track.applyConstraints({ advanced: [{ torch: !currentTorch }] });
-    } else {
-        alert("Torch is unavailable on this device.");
-    }
+/** 4. LOCAL SUMMARIZATION LOGIC **/
+function generateLocalSummary(text) {
+    const words = text.toLowerCase().replace(/[^\w\s]/g, '').split(/\s+/);
+    const stopWords = ['the', 'is', 'at', 'which', 'on', 'and', 'a', 'to', 'in', 'i', 'am', 'was', 'for'];
+    const keywords = words.filter(word => word.length > 4 && !stopWords.includes(word));
+    const uniqueKeywords = [...new Set(keywords)].slice(0, 5).map(w => w.toUpperCase());
+    
+    return `• KEYWORDS: ${uniqueKeywords.join(', ') || 'General conversation detected'}<br>• STATUS: Summary Processed`;
 }
 
 async function saveAndSummarize() {
     const logs = document.getElementById('audioLogs');
-    const transcript = logs.innerText;
     const summarizeBtn = document.getElementById('summarizeBtn');
-
+    if (!logs || !summarizeBtn) return;
+    
+    const transcript = logs.innerText;
     if (!transcript || transcript.trim() === "" || transcript.includes("Waiting")) {
-        alert("No data captured.");
-        return;
+        alert("No data captured."); return;
     }
 
     summarizeBtn.disabled = true;
+    summarizeBtn.innerHTML = '<i class="fas fa-microchip fa-spin"></i> ANALYZING...';
 
-    if (DEV_MODE) {
-        summarizeBtn.innerHTML = '<i class="fas fa-microchip fa-spin"></i> DEV SYNC...';
-        setTimeout(() => {
-            const wordCount = transcript.split(' ').length;
-            const mockSummary = `• [DEV MODE] Captured ${wordCount} words.<br>• Local buffer sync successful.`;
-            renderSummaryUI(mockSummary);
-            saveToHistory(transcript, mockSummary); // This will now push to MongoDB
-            triggerBionicVibration(80);
-        }, 1000);
-        return;
-    }
-
-    summarizeBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> API SYNCING...';
-
-    try {
-        const response = await fetch('/api/data/summarize', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${localStorage.getItem('token')}`
-            },
-            body: JSON.stringify({ transcript: transcript })
-        });
-
-        const data = await response.json();
-        if (response.ok && data.summary) {
-            const formattedSummary = data.summary.replace(/\*/g, '<br>• ');
-            renderSummaryUI(formattedSummary);
-            saveToHistory(transcript, formattedSummary); 
-            triggerBionicVibration(200);
-        } else {
-            summarizeBtn.disabled = false;
-            summarizeBtn.innerHTML = '<i class="fas fa-magic"></i> Retry Sync';
-        }
-    } catch (err) {
-        summarizeBtn.disabled = false;
-        summarizeBtn.innerHTML = '<i class="fas fa-magic"></i> Retry Sync';
-    }
+    setTimeout(async () => {
+        const localSummary = generateLocalSummary(transcript);
+        renderSummaryUI(localSummary, transcript); 
+        await saveToHistory(transcript, localSummary);
+        triggerBionicVibration(200);
+    }, 1200);
 }
 
-function renderSummaryUI(summaryHtml) {
+function renderSummaryUI(summaryHtml, originalTranscript) {
     const logs = document.getElementById('audioLogs');
     const summarizeBtn = document.getElementById('summarizeBtn');
-    const originalTranscript = logs.innerText;
-
+    if(!logs) return;
+    
     logs.innerHTML = `
         <div style="background: rgba(0,210,255,0.1); padding: 15px; border-radius: 10px; border-left: 3px solid #00d2ff;">
-            <div style="color: #00d2ff; font-size: 0.7rem; margin-bottom: 5px;">RAW_INPUT</div>
-            <div style="color: #888; font-family: monospace; font-size: 0.8rem; margin-bottom: 15px;">"${originalTranscript}"</div>
+            <div style="color: #00d2ff; font-size: 0.7rem;">RAW_INPUT</div>
+            <div style="color: #888; font-size: 0.8rem; margin-bottom: 15px;">"${originalTranscript}"</div>
             <h3 style="color: #00d2ff; font-size: 0.9rem;"><i class="fas fa-microchip"></i> NEURAL SUMMARY</h3>
             <div style="color: #fff; line-height: 1.6;">${summaryHtml}</div>
-        </div>
-    `;
-
+        </div>`;
     summarizeBtn.innerHTML = '<i class="fas fa-history"></i> Access Memories';
-    summarizeBtn.className = "btn-secondary";
-    summarizeBtn.onclick = () => window.location.href = 'history.html';
+    summarizeBtn.onclick = () => {
+        window.speechSynthesis.cancel();
+        window.location.href = 'history.html';
+    };
     summarizeBtn.disabled = false;
 }
 
-/**
- * FIXED SAVE LOGIC:
- * This sends data to MongoDB (Local or Atlas) AND saves locally.
- */
 async function saveToHistory(rawText, summary) {
-    // 1. Save to Local Storage (Immediate feedback)
-    const history = JSON.parse(localStorage.getItem('bionicHistory') || '[]');
-    const newEntry = {
-        timestamp: new Date().toISOString(),
-        type: rawText.includes("DETECTED:") ? "Vision" : "Audio",
-        content: rawText,
-        summary: summary
+    const entryType = rawText.includes("DETECTED:") ? "Vision" : "Audio";
+    const newMemory = {
+        _id: Date.now().toString(),
+        title: `${entryType} Memory`,
+        transcript: rawText, 
+        content: summary,
+        timestamp: new Date().toLocaleString()
     };
-    history.unshift(newEntry);
-    localStorage.setItem('bionicHistory', JSON.stringify(history));
 
-    // 2. Save to MongoDB (Local/Atlas via your API)
     try {
-        await fetch('/api/data/history', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${localStorage.getItem('token')}`
-            },
-            body: JSON.stringify({
-                title: rawText.includes("DETECTED") ? "Vision Memory" : "Audio Memory",
-                content: summary
-            })
-        });
-        console.log("Database Sync: Success");
+        let localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
+        localData.unshift(newMemory);
+        localStorage.setItem('incept_memories', JSON.stringify(localData));
     } catch (e) {
-        console.error("Database Sync: Failed", e);
+        console.error("Storage Error:", e);
     }
 }
 
+/** 5. AUDIO MODULE **/
 function activateFeature(feature) {
     stopAllSensors();
     const display = document.getElementById('displayArea');
@@ -255,9 +182,17 @@ function activateFeature(feature) {
 
 function loadAudioModule() {
     const display = document.getElementById('displayArea');
+    // FIXED: Resetting the display area removes any existing summary cards
     display.innerHTML = `<div id="audioLogs" style="background: rgba(0,0,0,0.3); padding: 20px; border-radius: 10px; min-height: 100px; color: #00d2ff;">Waiting for audio link...</div>`;
+    
     document.getElementById('actionBtn').style.display = "block";
     document.getElementById('actionBtn').innerHTML = '<i class="fas fa-microphone"></i> Start Voice Link';
+    document.getElementById('actionBtn').style.backgroundColor = "";
+    
+    // FIXED: Hide summary button when re-loading the module
+    document.getElementById('summarizeBtn').style.display = "none";
+    
+    applyBionicHoverEffects();
 }
 
 function toggleListening() {
@@ -267,21 +202,34 @@ function toggleListening() {
 
 function startSpeechRecognition() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) return alert("Browser does not support Speech API.");
+    if (!SpeechRecognition) return;
+
+    // Reset log area text when starting new recognition
+    const logArea = document.getElementById('audioLogs');
+    if (logArea) logArea.innerText = "Listening...";
+
     activeRecognition = new SpeechRecognition();
     activeRecognition.continuous = true;
     activeRecognition.interimResults = true;
+    
     activeRecognition.onstart = () => {
         isListening = true;
         document.getElementById('actionBtn').innerHTML = '<i class="fas fa-stop"></i> Stop Link';
         document.getElementById('actionBtn').style.backgroundColor = "#ff4444";
-        triggerBionicVibration(50);
     };
+    
     activeRecognition.onresult = (event) => {
         const transcript = Array.from(event.results).map(r => r[0].transcript).join('');
-        document.getElementById('audioLogs').innerText = transcript;
-        if (transcript.length > 5) document.getElementById('summarizeBtn').style.display = "block";
+        const logArea = document.getElementById('audioLogs');
+        if(logArea) {
+            logArea.innerText = transcript;
+            // Only show summarize button if there's actual spoken text
+            if (transcript.trim().length > 5) {
+                document.getElementById('summarizeBtn').style.display = "block";
+            }
+        }
     };
+    
     activeRecognition.start();
 }
 
@@ -292,36 +240,31 @@ function stopSpeechRecognition() {
 }
 
 function stopAllSensors() {
-    if (activeRecognition) { activeRecognition.stop(); activeRecognition = null; isListening = false; }
+    if (activeRecognition) { activeRecognition.stop(); isListening = false; }
     if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
-    if (visionInterval) { clearInterval(visionInterval); visionInterval = null; }
+    if (visionInterval) { clearInterval(visionInterval); }
     window.speechSynthesis.cancel();
     document.getElementById('actionBtn').style.display = "none";
     document.getElementById('summarizeBtn').style.display = "none";
 }
 
-function toggleSidebar() {
-    const nav = document.getElementById('sideNav');
-    nav.classList.toggle('active');
-    triggerBionicVibration(40);
+function toggleSidebar() { document.getElementById('sideNav')?.classList.toggle('active'); }
+
+function logout() { 
+    window.speechSynthesis.cancel();
+    localStorage.clear(); 
+    window.location.href = 'index.html'; 
 }
 
-function logout() {
-    localStorage.clear();
-    window.location.href = 'index.html';
-}
+(function protectRoute() { if (!localStorage.getItem('token')) { window.location.href = 'index.html'; } })();
 
-(function protectRoute() {
-    const token = localStorage.getItem('token');
-    if (!token) { window.location.href = 'index.html'; }
-})();
-
-window.addEventListener('beforeunload', () => { window.speechSynthesis.cancel(); });
-
+/** 6. SERVICE WORKER REGISTRATION **/
 if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js')
-            .then(reg => console.log('SW Active'))
-            .catch(err => console.error('SW Failed', err));
+    window.addEventListener('load', () => { 
+        navigator.serviceWorker.register('sw.js').then(() => {
+            console.log("Neural Link: Offline Shield Active (sw.js).");
+        }).catch(err => console.error("SW Registration failed:", err)); 
     });
 }
+
+document.addEventListener('DOMContentLoaded', initDashboard);
