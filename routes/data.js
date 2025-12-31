@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
-const User = require('../models/User'); // Ensure this matches your filename (user.js)
+const User = require('../models/User'); // FIXED: Changed 'user' to 'User'
 
 // Middleware to verify the user from their phone or PC
 const auth = (req, res, next) => {

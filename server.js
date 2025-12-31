@@ -5,34 +5,28 @@ const cors = require('cors');
 const path = require('path');
 
 const app = express();
-
 const dbURI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/inceptDB";
 
-// SERVERLESS OPTIMIZATION: Use a variable to track the connection
-let cachedDb = null;
-
+// Connection pool for Vercel stability
+let isConnected = false;
 const connectDB = async () => {
-    if (cachedDb && mongoose.connection.readyState === 1) return cachedDb;
-    
-    console.log("Neural Link: Establishing new Atlas connection...");
-    cachedDb = await mongoose.connect(dbURI, {
-        useNewUrlParser: true,
-        useUnifiedTopology: true,
-    });
-    return cachedDb;
+    if (isConnected) return;
+    try {
+        const db = await mongoose.connect(dbURI);
+        isConnected = db.connections[0].readyState;
+        console.log("Neural Link: Atlas Sync Established.");
+    } catch (err) {
+        console.error("Atlas Connection Error:", err);
+    }
 };
 
 app.use(express.json({ limit: '10mb' }));
 app.use(cors());
 
-// IMPORTANT: Middleware to ensure DB is connected before ANY request
+// Middleware: Connects DB before running routes
 app.use(async (req, res, next) => {
-    try {
-        await connectDB();
-        next();
-    } catch (err) {
-        res.status(500).json({ msg: "Neural Link Connection Timeout", error: err.message });
-    }
+    await connectDB();
+    next();
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
@@ -54,13 +48,12 @@ app.get('/*', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-// Vercel Environment Check
+// Vercel Production Guard
 const PORT = process.env.PORT || 5000;
 if (process.env.NODE_ENV !== 'production') {
     app.listen(PORT, () => {
-        console.log(`Neural Link active locally on port ${PORT}`);
+        console.log(`Server active on port ${PORT}`);
     });
 }
 
-// Export for vercel.json
 module.exports = app;
