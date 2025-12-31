@@ -9,7 +9,7 @@ if (window.speechSynthesis) {
     window.speechSynthesis.cancel(); 
 }
 
-/** 2. DATA LOADING LOGIC **/
+/** 2. DATA LOADING LOGIC (Hybrid: Cloud + Local) **/
 async function loadHistory() {
     const list = document.getElementById('historyList');
     if (!list) return;
@@ -17,20 +17,40 @@ async function loadHistory() {
     list.innerHTML = `
         <div style="text-align:center; padding: 40px; color: #00d2ff;">
             <i class="fas fa-sync fa-spin fa-2x"></i>
-            <p style="margin-top: 15px; font-family: monospace; letter-spacing: 1px;">ACCESSING BIONIC MEMORIES...</p>
+            <p style="margin-top: 15px; font-family: monospace; letter-spacing: 1px;">SYNCING NEURAL CORE...</p>
         </div>`;
 
-    const data = JSON.parse(localStorage.getItem('incept_memories') || "[]");
+    let cloudData = [];
+    let localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
+
+    // Attempt to fetch from MongoDB Atlas
+    try {
+        const response = await fetch('/api/data/history', {
+            headers: { 
+                'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                'Content-Type': 'application/json' 
+            }
+        });
+        if (response.ok) {
+            cloudData = await response.json();
+        }
+    } catch (error) {
+        console.warn("Cloud sync unavailable. Accessing local backup.");
+    }
+
+    // Combine both data sources
+    // We prioritize Cloud data but use Local data as a safety net
+    const combinedData = cloudData.length > 0 ? cloudData : localData;
 
     setTimeout(() => {
         list.innerHTML = "";
         
-        if (data.length === 0) {
+        if (combinedData.length === 0) {
             list.innerHTML = "<p style='color:#888; text-align:center; padding: 20px;'>No memories found in the Neural Core.</p>";
             return;
         }
         
-        data.forEach((item, i) => {
+        combinedData.forEach((item, i) => {
             const summaryKeywords = item.content || "";
             const fullTranscript = item.transcript || "No transcript available.";
             
@@ -80,12 +100,25 @@ function applyHistoryHoverEffects() {
     });
 }
 
-/** 4. ACTIONS **/
-function deleteMemory(id) {
+/** 4. ACTIONS (Cloud + Local Delete) **/
+async function deleteMemory(id) {
     if (!confirm("Permanently delete this memory?")) return;
-    let data = JSON.parse(localStorage.getItem('incept_memories') || "[]");
-    data = data.filter(item => item._id !== id);
-    localStorage.setItem('incept_memories', JSON.stringify(data));
+
+    // 1. Delete from LocalStorage
+    let localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
+    localData = localData.filter(item => item._id !== id);
+    localStorage.setItem('incept_memories', JSON.stringify(localData));
+
+    // 2. Delete from MongoDB Atlas
+    try {
+        await fetch(`/api/data/history/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        });
+    } catch (e) {
+        console.warn("Cloud deletion failed. Local record removed.");
+    }
+
     loadHistory();
 }
 
@@ -102,7 +135,6 @@ function readAloud(i) {
     } else {
         const utterance = new SpeechSynthesisUtterance(text);
         
-        // Check for Urdu script vs Roman Urdu
         const hasUrduScript = /[\u0600-\u06FF]/.test(text);
         const romanUrduKeywords = /\b(maine|logon|ko|aksar|kahate|hue|suna|hai|unhen|kaisa|kar|raha)\b/i;
 
@@ -110,17 +142,14 @@ function readAloud(i) {
             utterance.lang = 'ur-PK';
             utterance.rate = 0.8;
         } else if (romanUrduKeywords.test(text)) {
-            // This forces the browser to use a Regional Voice (English-India/Pakistan)
-            // It is much better at pronouncing "Maine" and "Logon" than the US voice.
             utterance.lang = 'en-IN'; 
-            utterance.rate = 0.75; // Slower speed is CRITICAL for correct Roman Urdu
-            utterance.pitch = 0.9; // Lower pitch sounds less robotic
+            utterance.rate = 0.75; 
+            utterance.pitch = 0.9; 
         } else {
             utterance.lang = 'en-US';
             utterance.rate = 1.0;
         }
 
-        // Specifically find a South Asian voice if available in the system
         const voices = window.speechSynthesis.getVoices();
         const regionalVoice = voices.find(v => v.lang.includes('IN') || v.lang.includes('PK'));
         if (regionalVoice) { utterance.voice = regionalVoice; }

@@ -152,6 +152,7 @@ function renderSummaryUI(summaryHtml, originalTranscript) {
     summarizeBtn.disabled = false;
 }
 
+/** UPDATED: DUAL STORAGE (MONGODB + LOCALSTORAGE) **/
 async function saveToHistory(rawText, summary) {
     const entryType = rawText.includes("DETECTED:") ? "Vision" : "Audio";
     const newMemory = {
@@ -162,12 +163,29 @@ async function saveToHistory(rawText, summary) {
         timestamp: new Date().toLocaleString()
     };
 
+    // CASE 1: Save to JavaScript LocalStorage (Immediate Backup)
     try {
         let localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
         localData.unshift(newMemory);
         localStorage.setItem('incept_memories', JSON.stringify(localData));
+        console.log("Memory secured locally.");
     } catch (e) {
         console.error("Storage Error:", e);
+    }
+
+    // CASE 2: Save to MongoDB Atlas (Cloud Sync)
+    try {
+        const response = await fetch('/api/data/history', {
+            method: 'POST',
+            headers: { 
+                'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                'Content-Type': 'application/json' 
+            },
+            body: JSON.stringify(newMemory)
+        });
+        if (response.ok) console.log("Memory synced to MongoDB Atlas.");
+    } catch (e) {
+        console.warn("Cloud sync failed (Device might be offline). Local copy is safe.");
     }
 }
 
@@ -182,14 +200,12 @@ function activateFeature(feature) {
 
 function loadAudioModule() {
     const display = document.getElementById('displayArea');
-    // FIXED: Resetting the display area removes any existing summary cards
     display.innerHTML = `<div id="audioLogs" style="background: rgba(0,0,0,0.3); padding: 20px; border-radius: 10px; min-height: 100px; color: #00d2ff;">Waiting for audio link...</div>`;
     
     document.getElementById('actionBtn').style.display = "block";
     document.getElementById('actionBtn').innerHTML = '<i class="fas fa-microphone"></i> Start Voice Link';
     document.getElementById('actionBtn').style.backgroundColor = "";
     
-    // FIXED: Hide summary button when re-loading the module
     document.getElementById('summarizeBtn').style.display = "none";
     
     applyBionicHoverEffects();
@@ -204,7 +220,6 @@ function startSpeechRecognition() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) return;
 
-    // Reset log area text when starting new recognition
     const logArea = document.getElementById('audioLogs');
     if (logArea) logArea.innerText = "Listening...";
 
@@ -223,7 +238,6 @@ function startSpeechRecognition() {
         const logArea = document.getElementById('audioLogs');
         if(logArea) {
             logArea.innerText = transcript;
-            // Only show summarize button if there's actual spoken text
             if (transcript.trim().length > 5) {
                 document.getElementById('summarizeBtn').style.display = "block";
             }
