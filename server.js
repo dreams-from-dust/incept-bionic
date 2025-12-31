@@ -5,55 +5,42 @@ const cors = require('cors');
 const path = require('path');
 
 const app = express();
-const dbURI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/inceptDB";
 
-// SERVERLESS OPTIMIZED: Uses mongoose.connection.readyState
-const connectDB = async () => {
-    // 1 = connected, 2 = connecting
-    if (mongoose.connection.readyState >= 1) return;
-    
-    try {
-        await mongoose.connect(dbURI, {
-            serverSelectionTimeoutMS: 5000, // Crash quickly if Atlas is down
-        });
-        console.log("Atlas Connected");
-    } catch (err) {
-        console.error("DB Error:", err);
-    }
-};
+// 1. DATABASE CONNECTION SWITCH
+const dbURI = process.env.MONGO_URI || "mongodb://localhost:27017/inceptDB";
 
-app.use(express.json({ limit: '10mb' }));
+mongoose.connect(dbURI)
+    .then(() => console.log(`Connected to: ${process.env.MONGO_URI ? 'MongoDB Atlas (Cloud)' : 'Local MongoDB'}`))
+    .catch(err => console.error("Database connection error:", err));
+
+// 2. MIDDLEWARE
+app.use(express.json());
 app.use(cors());
 
-// Middleware: Connects DB before any request
-app.use(async (req, res, next) => {
-    await connectDB();
-    next();
-});
-
+// 3. STATIC FILES (CSS, JS, Images)
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Routes
+// 4. API ROUTES
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/data', require('./routes/data'));
 
-// Page Routing
+// 5. THE "NOT FOUND" & FRONTEND ROUTING
 app.get('/auth.html', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'auth.html'));
 });
 
-app.get('/*', (req, res) => {
-    if (req.path.startsWith('/api/')) {
-        return res.status(404).json({ msg: "Route Not Found" });
-    }
+app.use((req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-// Port listener for local PC only
+// IMPORTANT: PORT must be handled this way for Vercel
+const PORT = process.env.PORT || 5000;
 if (process.env.NODE_ENV !== 'production') {
-    const PORT = process.env.PORT || 5000;
-    app.listen(PORT, () => console.log(`Active on ${PORT}`));
+    app.listen(PORT, () => {
+        console.log(`Incept Server active`);
+        console.log(`Local Link: http://localhost:${PORT}`); // This becomes clickable in VS Code
+    });
 }
 
-// CRITICAL: Must export for Vercel
+// THE MISSING PIECE: Export for Vercel
 module.exports = app;
