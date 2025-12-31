@@ -1,70 +1,58 @@
 const express = require('express');
 const router = express.Router();
-const auth = require('../middleware/auth'); // Ensure this file exists to verify tokens
-const User = require('../models/User'); // Ensure path to your User model is correct
+const jwt = require('jsonwebtoken');
+const User = require('../models/user'); // Ensure this matches your filename (user.js)
 
-// @route   GET /api/data/history
-// @desc    Get user history (Pulls PC data to Phone)
-router.get('/history', auth, async (req, res) => {
+// Middleware to verify the user from their phone or PC
+const auth = (req, res, next) => {
+    const token = req.header('Authorization')?.replace('Bearer ', '');
+    if (!token) return res.status(401).json({ msg: 'No token, access denied' });
     try {
-        const user = await User.findById(req.user.id);
-        res.json(user.history || []);
+        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your_jwt_secret');
+        req.user = decoded.user;
+        next();
     } catch (err) {
-        res.status(500).send('Server Error');
+        res.status(401).json({ msg: 'Invalid Token' });
     }
-});
+};
 
-// @route   POST /api/data/history
-// @desc    Save new memory (Sync to Atlas)
+// GET: Pulls PC memories to Phone
 router.get('/history', auth, async (req, res) => {
     try {
         const user = await User.findById(req.user.id);
-        // Ensure user exists and history is an array
         if (!user) return res.status(404).json({ msg: "User not found" });
-        res.json(user.history || []);
+        // FIXED: Using 'saveSummaries' to match your User.js schema
+        res.json(user.saveSummaries || []);
     } catch (err) {
         res.status(500).json({ msg: "Server Error" });
     }
 });
 
+// POST: Saves memory to Atlas
 router.post('/history', auth, async (req, res) => {
     try {
-        const { title, transcript, content, timestamp } = req.body;
-        const newEntry = { title, transcript, content, timestamp };
-        
+        const { title, transcript, content } = req.body;
         const user = await User.findById(req.user.id);
-        user.history.unshift(newEntry); // Add to beginning
+        
+        // FIXED: Push to 'saveSummaries' to match your User.js schema
+        user.saveSummaries.unshift({ title, transcript, content });
         await user.save();
         
-        res.json(user.history);
+        res.json(user.saveSummaries);
     } catch (err) {
         res.status(500).json({ msg: "Sync Failed" });
     }
 });
 
-// @route   DELETE /api/data/history/clear
-// @desc    Wipe all memories
+// DELETE: Clear all memories
 router.delete('/history/clear', auth, async (req, res) => {
     try {
         const user = await User.findById(req.user.id);
-        user.history = [];
+        user.saveSummaries = [];
         await user.save();
         res.json({ msg: "Neural Core Wiped" });
     } catch (err) {
         res.status(500).json({ msg: "Wipe Failed" });
-    }
-});
-
-// @route   DELETE /api/data/history/:id
-// @desc    Delete single memory
-router.delete('/history/:id', auth, async (req, res) => {
-    try {
-        const user = await User.findById(req.user.id);
-        user.history = user.history.filter(item => item._id.toString() !== req.params.id);
-        await user.save();
-        res.json(user.history);
-    } catch (err) {
-        res.status(500).json({ msg: "Delete Failed" });
     }
 });
 
