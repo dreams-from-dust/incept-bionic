@@ -21,7 +21,8 @@ function initDashboard() {
         greeting.innerText = `Welcome, ${name.split(' ')[0]}`;
     }
     applyBionicHoverEffects();
-    // Trigger a background sync on load to get memories from other devices
+    
+    // FIX: Force sync on load to pull PC data to phone
     syncWithAtlas();
 }
 
@@ -154,7 +155,7 @@ function renderSummaryUI(summaryHtml, originalTranscript) {
     summarizeBtn.disabled = false;
 }
 
-/** UPDATED: DUAL STORAGE SYNC (PC <-> PHONE) **/
+/** DUAL STORAGE SYNC (PC <-> PHONE) **/
 async function saveToHistory(rawText, summary) {
     const entryType = rawText.includes("DETECTED:") ? "Vision" : "Audio";
     const cloudMemory = {
@@ -168,7 +169,7 @@ async function saveToHistory(rawText, summary) {
     try {
         let localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
         localData.unshift({ ...cloudMemory, _id: "temp-" + Date.now() });
-        localStorage.setItem('incept_memories', JSON.stringify(localData.slice(0, 50))); // Keep last 50 locally
+        localStorage.setItem('incept_memories', JSON.stringify(localData.slice(0, 50))); 
     } catch (e) { console.error("Local Save Error:", e); }
 
     // 2. Atlas Cloud Save
@@ -184,7 +185,7 @@ async function saveToHistory(rawText, summary) {
     } catch (e) { console.warn("Atlas sync pending."); }
 }
 
-/** NEW: Background Sync to pull PC data to Phone **/
+/** FIXED: Pulls Atlas data and updates localStorage so phone shows PC history **/
 async function syncWithAtlas() {
     try {
         const response = await fetch('/api/data/history', {
@@ -192,12 +193,15 @@ async function syncWithAtlas() {
         });
         if (response.ok) {
             const atlasData = await response.json();
-            if (atlasData.length > 0) {
+            // We overwrite local storage with the cloud version to ensure consistency
+            if (Array.isArray(atlasData)) {
                 localStorage.setItem('incept_memories', JSON.stringify(atlasData));
-                console.log("Neural Link: Cloud memories synced to local device.");
+                console.log("Neural Link: History synced from cloud (PC <-> Phone).");
             }
         }
-    } catch (e) { console.log("Neural Link: Working in offline mode."); }
+    } catch (e) { 
+        console.log("Neural Link: Offline mode. Using local cache."); 
+    }
 }
 
 /** 5. AUDIO MODULE **/
