@@ -4,68 +4,58 @@ const auth = require('../middleware/auth');
 const User = require('../models/User'); 
 const { summarizeTranscript } = require('../controllers/aiController');
 
-// 1. CLEAR ALL HISTORY
-// Must be ABOVE /:id route
-router.delete('/clear', auth, async (req, res) => {
-    try {
-        const user = await User.findById(req.user.id);
-        if (!user) return res.status(404).json({ msg: "User not found" });
-
-        user.saveSummaries = []; // Wipe the embedded array
-        await user.save();
-        
-        res.json({ msg: "Neural Core wiped successfully" });
-    } catch (err) {
-        console.error("Clear Error:", err.message);
-        res.status(500).json({ msg: "Server Error during wipe" });
-    }
-});
-
-// 2. GET HISTORY
-router.get('/history', auth, async (req, res) => {
-    try {
-        const user = await User.findById(req.user.id).select('saveSummaries');
-        if (!user) return res.status(404).json({ msg: "User not found" });
-        res.json(user.saveSummaries); 
-    } catch (err) {
-        res.status(500).json({ msg: "Failed to retrieve history" });
-    }
-}); 
-
-// 3. SUMMARIZE & SAVE
 router.post('/summarize', auth, async (req, res) => {
     try {
         const { transcript, title } = req.body;
+        
+        if (!transcript || transcript.trim() === "") {
+            return res.status(400).json({ msg: "No neural data provided." });
+        }
+
         const realSummary = await summarizeTranscript(transcript);
 
         if (realSummary === "QUOTA_EXCEEDED") {
-            return res.status(429).json({ msg: "Limit Reached. Wait 60s." });
+            return res.status(429).json({ msg: "Neural Link Limit Reached. Please wait 60 seconds." });
+        }
+
+        if (!realSummary) {
+            return res.status(500).json({ msg: "AI failed to generate a summary." });
         }
 
         const user = await User.findById(req.user.id);
-        user.saveSummaries.unshift({
+        const newMemory = {
             title: title || `Note ${new Date().toLocaleTimeString()}`,
             content: realSummary, 
-            transcript: transcript,
             date: new Date()
-        }); 
+        };
+
+        user.saveSummaries.unshift(newMemory); 
         await user.save();
-        res.json({ success: true, summary: realSummary });
+
+        return res.json({ success: true, summary: realSummary });
+
     } catch (err) {
-        res.status(500).json({ msg: "Sync failed" });
+        console.error("Backend Error:", err.message);
+        res.status(500).json({ msg: "Neural Link Sync failed." });
     }
 });
 
-// 4. DELETE SINGLE
-router.delete('/:id', auth, async (req, res) => {
+
+// GET user history (This is what history.html needs!)
+router.get('/history', auth, async (req, res) => {
     try {
-        const user = await User.findById(req.user.id);
-        user.saveSummaries = user.saveSummaries.filter(m => m._id.toString() !== req.params.id);
-        await user.save();
-        res.json({ msg: "Memory deleted" });
+        // Find the user by ID and only return the saveSummaries array
+        const user = await User.findById(req.user.id).select('saveSummaries');
+        
+        if (!user) {
+            return res.status(404).json({ msg: "User not found" });
+        }
+
+        res.json(user.saveSummaries); // Send the memories back to the frontend
     } catch (err) {
-        res.status(500).json({ msg: "Delete failed" });
+        console.error("Fetch Error:", err.message);
+        res.status(500).json({ msg: "Failed to retrieve neural history." });
     }
-});
+}); 
 
 module.exports = router;
