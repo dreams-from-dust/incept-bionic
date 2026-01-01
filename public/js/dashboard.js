@@ -86,13 +86,26 @@ async function loadVisionModule() {
             </div>` : ''}
             <div id="visionLogs" style="margin-top: 20px; color: #00d2ff; font-weight: bold;">AI LENS: CALIBRATING...</div>
         </div>`;
+    
     await startCamera(currentFacingMode);
+
+    // Zoom hardware link
+    const zoomInput = document.getElementById('zoomRange');
+    if(zoomInput) {
+        zoomInput.addEventListener('input', async (e) => {
+            if (track && track.getCapabilities().zoom) {
+                try { await track.applyConstraints({ advanced: [{ zoom: e.target.value }] }); } catch(err) { console.log(err); }
+            }
+        });
+    }
 }
 
 async function startCamera(mode) {
     if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); }
     try {
-        activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: mode } });
+        activeStream = await navigator.mediaDevices.getUserMedia({ 
+            video: { facingMode: mode, zoom: true } 
+        });
         const videoElement = document.getElementById('webcam');
         if (videoElement) { videoElement.srcObject = activeStream; }
         track = activeStream.getVideoTracks()[0];
@@ -124,6 +137,19 @@ async function startCamera(mode) {
         }
     } catch (e) { console.error("Camera Error:", e); }
 }
+
+// Global functions for the buttons
+window.switchCamera = async function() {
+    currentFacingMode = (currentFacingMode === "user") ? "environment" : "user";
+    await startCamera(currentFacingMode);
+};
+
+window.toggleTorch = async function() {
+    if (track && track.getCapabilities().torch) {
+        const currentTorch = track.getConstraints().advanced?.[0]?.torch || false;
+        await track.applyConstraints({ advanced: [{ torch: !currentTorch }] });
+    }
+};
 
 /** 4. SUMMARIZATION & SYNC LOGIC **/
 function generateLocalSummary(text) {
@@ -178,7 +204,7 @@ async function saveToHistory(rawText, summary) {
         title: rawText.includes("DETECTED:") ? "Vision Memory" : "Audio Memory",
         transcript: rawText,
         content: summary,
-        timestamp: new Date().toLocaleString()
+        timestamp: new Date().toISOString()
     };
     try {
         let localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");

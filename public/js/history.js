@@ -9,12 +9,23 @@ async function deleteMemory(id) {
     
     // 1. UI FEEDBACK: Get local data and filter out the selected memory
     const localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
-    const updatedData = localData.filter(item => (item._id !== id && item.timestamp !== id && `temp-${localData.indexOf(item)}` !== id));
+    const updatedData = localData.filter(item => {
+        const memoryId = item._id || item.timestamp;
+        return memoryId !== id;
+    });
     
     // 2. PERMANENT REMOVAL FROM STORAGE
     localStorage.setItem('incept_memories', JSON.stringify(updatedData));
+
+    // 3. CLOUD SYNC: Ensure deletion propagates to other devices
+    try {
+        await fetch(`/api/data/history/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        });
+    } catch(err) { console.log("Cloud delete pending sync."); }
     
-    // 3. REFRESH UI
+    // 4. REFRESH UI
     loadHistory(); 
 }
 
@@ -24,7 +35,17 @@ async function loadHistory() {
 
     list.innerHTML = `<div style="text-align:center; padding: 40px; color: #00d2ff;"><i class="fas fa-sync fa-spin fa-2x"></i></div>`;
 
-    // SOURCE OF TRUTH: Use local storage only
+    // SYNC: Pull latest cloud data first for cross-device updates
+    try {
+        const response = await fetch('/api/data/history', {
+            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        });
+        if (response.ok) {
+            const atlasData = await response.json();
+            localStorage.setItem('incept_memories', JSON.stringify(atlasData));
+        }
+    } catch (e) { console.log("Offline mode."); }
+
     let localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
 
     setTimeout(() => {
@@ -43,9 +64,9 @@ async function loadHistory() {
             card.style.marginBottom = "15px";
             
             // Generate a consistent ID for deletion
-            const memoryId = item._id || item.timestamp || `temp-${i}`;
+            const memoryId = item._id || item.timestamp;
             
-            const timeDisplay = item.timestamp || new Date().toLocaleString();
+            const timeDisplay = new Date(item.timestamp).toLocaleString();
 
             card.innerHTML = `
                 <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
@@ -68,8 +89,14 @@ async function loadHistory() {
 async function clearAllHistory() {
     if (!confirm("Wipe ALL memories from storage? This cannot be undone.")) return;
 
-    // Permanent Wipe from Javascript Storage
+    // Permanent Wipe
     localStorage.setItem('incept_memories', JSON.stringify([]));
+    try {
+        await fetch('/api/data/history', {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        });
+    } catch(err) { console.log("Wipe failed."); }
 
     loadHistory();
 }
