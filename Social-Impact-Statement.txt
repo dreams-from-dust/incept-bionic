@@ -10,7 +10,7 @@ Sensory Augmentation:
 By using Neural Vision, we provide a digital eye for the visually impaired, turning a smartphone camera into a tool that identifies the physical world in real-time.
 
 Communication Equity: 
-The PureVoice module ensures that the hard-of-hearing community can participate in live conversations through real-time transcription and AI-driven summarization, reducing "information overload."
+The PureVoice module ensures that the hard-of-hearing community can participate in live conversations through real time transcription and memory storage.
 
 Inclusive Interaction: 
 By implementing Haptic Pulses, the app moves beyond sight and sound, using physical vibrations to provide feedback. This creates a multi-sensory experience that is accessible to everyone, regardless of their physical limitations.
