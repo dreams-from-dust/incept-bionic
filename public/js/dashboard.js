@@ -279,33 +279,30 @@ function startSpeechRecognition() {
 
     activeRecognition.onresult = (event) => {
         let interim_transcript = "";
-        
-        for (let i = event.resultIndex; i < event.results.length; ++i) {
+        let master_transcript = "";
+
+        for (let i = 0; i < event.results.length; ++i) {
             let snippet = event.results[i][0].transcript.trim();
             
             if (event.results[i].isFinal) {
-                // SMART DEDUPLICATION: 
-                // Check if the new snippet already exists at the end of our buffer.
-                // If the buffer already ends with this text, we don't add it again.
-                if (!finalBuffer.toLowerCase().trim().endsWith(snippet.toLowerCase())) {
-                    
-                    // Also check our Set for phrase-level duplicates
-                    if (!seenSentences.has(snippet)) {
-                        finalBuffer += snippet + ". "; 
-                        seenSentences.add(snippet); 
-                    }
-                }
+                // Instead of adding to a buffer, we build the MASTER string 
+                // directly from the browser's final memory.
+                master_transcript += snippet + ". "; 
             } else {
                 interim_transcript += snippet;
             }
         }
 
+        // Update the global finalBuffer so it stays synced
+        finalBuffer = master_transcript;
+
         if (logArea) {
             if (logArea.innerText.includes("Waiting")) { logArea.innerText = ""; }
             
-            // We only show the finalBuffer. 
-            // This stops the "I... I am... I am going" snowball effect.
+            // This ensures the screen ONLY shows the most complete version
+            // of what the phone has captured. No more "staircase" repeats.
             logArea.innerText = finalBuffer + interim_transcript;
+            
             logArea.scrollTop = logArea.scrollHeight;
 
             if (logArea.innerText.trim().length > 5) {
