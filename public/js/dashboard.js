@@ -280,6 +280,7 @@ function startSpeechRecognition() {
         lastLockedResultIndex = -1;
         document.getElementById('actionBtn').innerHTML = '<i class="fas fa-stop"></i> Stop Link';
         document.getElementById('actionBtn').style.backgroundColor = "#ff4444";
+        console.log("Speech Recognition Started - Fresh Session");
     };
 
     activeRecognition.onresult = (event) => {
@@ -289,33 +290,63 @@ function startSpeechRecognition() {
         for (let i = 0; i < event.results.length; ++i) {
             let snippet = event.results[i][0].transcript.trim();
             
-            if (event.results[i].isFinal) {
+            if (event.results[i].isFinal && snippet) {
                 // This result is finalized - lock it with period
                 if (i > lastLockedResultIndex) {
-                    // Add to locked transcript
-                    if (lockedTranscript) {
-                        lockedTranscript += ". ";
+                    // Compare word-by-word to avoid substring issues
+                    let lockedWords = lockedTranscript.toLowerCase().split(/\s+/);
+                    let snippetWords = snippet.toLowerCase().split(/\s+/);
+                    
+                    // Check if this snippet is genuinely new (not already in locked text)
+                    let isNewContent = true;
+                    
+                    // If locked text ends with the same words as the snippet starts with, it's a duplicate
+                    if (lockedWords.length > 0 && snippetWords.length > 0) {
+                        // Check if snippet is already fully covered in locked transcript
+                        if (lockedTranscript.toLowerCase().includes(snippet.toLowerCase())) {
+                            isNewContent = false;
+                        }
                     }
-                    lockedTranscript += snippet;
+                    
+                    if (isNewContent) {
+                        // Add to locked transcript
+                        if (lockedTranscript) {
+                            lockedTranscript += ". ";
+                        }
+                        lockedTranscript += snippet;
+                    }
+                    
                     lastLockedResultIndex = i;
                 }
             }
         }
 
         // REAL-TIME DISPLAY: Show locked text + all current interim/final results
-        // Start with locked (confirmed) text
         currentDisplay = lockedTranscript;
         
         // Add all results from the last locked index onwards (not yet finalized)
         let unlockedResults = [];
+        let lastLockedLower = lockedTranscript.toLowerCase();
+        
         for (let i = lastLockedResultIndex + 1; i < event.results.length; ++i) {
-            if (event.results[i][0].transcript.trim()) {
-                unlockedResults.push(event.results[i][0].transcript.trim());
+            let snippet = event.results[i][0].transcript.trim();
+            if (snippet && snippet.length > 0) {
+                let snippetLower = snippet.toLowerCase();
+                
+                // Only add if NOT already in locked transcript
+                if (!lastLockedLower.includes(snippetLower)) {
+                    unlockedResults.push(snippet);
+                }
             }
         }
 
         // Combine unlocked results with spaces (real-time typing effect)
         if (unlockedResults.length > 0) {
+            // Remove duplicates from unlockedResults itself
+            unlockedResults = [...new Set(unlockedResults.map(r => r.toLowerCase()))].map(r => 
+                unlockedResults.find(orig => orig.toLowerCase() === r)
+            );
+            
             if (currentDisplay) {
                 currentDisplay += ". ";
             }
