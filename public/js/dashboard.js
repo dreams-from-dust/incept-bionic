@@ -1,5 +1,6 @@
 // 1. Global variables
-let finalBuffer = "";
+let finalBuffer = ""; 
+let seenSentences = new Set(); // 100% Fix: Tracks unique phrases to block repetition
 let currentFacingMode = "environment";
 let track = null;
 let activeStream = null;
@@ -279,12 +280,14 @@ function startSpeechRecognition() {
     activeRecognition.onresult = (event) => {
         let interim_transcript = "";
         
-        // Use resultIndex to ONLY process brand new speech data
         for (let i = event.resultIndex; i < event.results.length; ++i) {
-            let snippet = event.results[i][0].transcript;
+            let snippet = event.results[i][0].transcript.trim();
+            
             if (event.results[i].isFinal) {
-                // Add a period after final sentences for better AI reading rhythm
-                finalBuffer += snippet.trim() + ". "; 
+                if (!seenSentences.has(snippet)) {
+                    finalBuffer += snippet + ". "; 
+                    seenSentences.add(snippet); 
+                }
             } else {
                 interim_transcript += snippet;
             }
@@ -292,11 +295,7 @@ function startSpeechRecognition() {
 
         if (logArea) {
             if (logArea.innerText.includes("Waiting")) { logArea.innerText = ""; }
-            
-            // Overwrite screen with Clean History + Live Guessing
             logArea.innerText = finalBuffer + interim_transcript;
-            
-            // Auto-scroll for mobile visibility
             logArea.scrollTop = logArea.scrollHeight;
 
             if (logArea.innerText.trim().length > 5) {
@@ -305,27 +304,36 @@ function startSpeechRecognition() {
         }
     };
 
-    // FIX: Restarts mic automatically if it times out due to silence
-    activeRecognition.onend = () => {
-        if (isListening) {
+   activeRecognition.onend = () => {
+    if (isListening) {
+        // Keeps the session active for hours during silence gaps
+        setTimeout(() => {
             try { 
                 activeRecognition.start(); 
-                console.log("Neural Link: Auto-reconnecting...");
-            } catch(e) { /* Already active */ }
-        }
-    };
+                console.log("Neural Link: Persistent Connection Re-established.");
+            } catch(e) { 
+                console.log("Neural Link: Connection already active."); 
+            }
+        }, 200); 
+    }
+};
 
     activeRecognition.start();
 }
 
 function stopSpeechRecognition() {
-    isListening = false; // Set to false first so onend doesn't restart it
+    isListening = false; 
     if (activeRecognition) { activeRecognition.stop(); }
+
+    // RESET: This ensures that when you manually click STOP, 
+    // the next session starts from zero (brand new).
+    finalBuffer = ""; 
+    seenSentences.clear(); 
+
     document.getElementById('actionBtn').style.backgroundColor = "";
     document.getElementById('actionBtn').innerHTML = '<i class="fas fa-microphone"></i> Start Voice Link';
 }
 
-// Update your stopAllSensors to clear the buffer for next time
 function stopAllSensors() {
     isListening = false;
     if (activeRecognition) { activeRecognition.stop(); }
@@ -333,7 +341,11 @@ function stopAllSensors() {
     if (visionInterval) clearInterval(visionInterval);
     window.speechSynthesis.cancel();
     lastDetectedObject = "";
-    finalBuffer = ""; // Reset history buffer
+    
+    // Full reset for cleanup
+    finalBuffer = ""; 
+    seenSentences.clear(); 
+    
     document.getElementById('actionBtn').style.display = "none";
     document.getElementById('summarizeBtn').style.display = "none";
 }
