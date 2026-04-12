@@ -1,4 +1,5 @@
 // 1. Global variables
+let speechSlots = new Map();
 let finalBuffer = ""; 
 let seenSentences = new Set(); // 100% Fix: Tracks unique phrases to block repetition
 let currentFacingMode = "environment";
@@ -279,30 +280,29 @@ function startSpeechRecognition() {
 
     activeRecognition.onresult = (event) => {
         let interim_transcript = "";
-        let master_transcript = "";
-
+        
+        // UNIQUE FIX: Use the result index as a unique ID (key)
+        // This stops the "I... I am... I am going" snowball.
         for (let i = 0; i < event.results.length; ++i) {
             let snippet = event.results[i][0].transcript.trim();
             
             if (event.results[i].isFinal) {
-                // Instead of adding to a buffer, we build the MASTER string 
-                // directly from the browser's final memory.
-                master_transcript += snippet + ". "; 
+                // If this index 'i' already exists, the Map replaces it.
+                // It NEVER appends duplicates.
+                speechSlots.set(i, snippet);
             } else {
-                interim_transcript += snippet;
+                interim_transcript = snippet; 
             }
         }
 
-        // Update the global finalBuffer so it stays synced
-        finalBuffer = master_transcript;
+        // Convert our unique slots back into a clean string
+        finalBuffer = Array.from(speechSlots.values()).join(". ") + (speechSlots.size > 0 ? ". " : "");
 
         if (logArea) {
             if (logArea.innerText.includes("Waiting")) { logArea.innerText = ""; }
             
-            // This ensures the screen ONLY shows the most complete version
-            // of what the phone has captured. No more "staircase" repeats.
+            // Render the clean, non-repeated history
             logArea.innerText = finalBuffer + interim_transcript;
-            
             logArea.scrollTop = logArea.scrollHeight;
 
             if (logArea.innerText.trim().length > 5) {
@@ -311,47 +311,32 @@ function startSpeechRecognition() {
         }
     };
 
-   activeRecognition.onend = () => {
-    if (isListening) {
-        // Keeps the session active for hours during silence gaps
-        setTimeout(() => {
-            try { 
-                activeRecognition.start(); 
-                console.log("Neural Link: Persistent Connection Re-established.");
-            } catch(e) { 
-                console.log("Neural Link: Connection already active."); 
-            }
-        }, 200); 
-    }
-};
+    activeRecognition.onend = () => {
+        if (isListening) {
+            // When the mic restarts (silence), we clear slots for the NEW session
+            // but keep the TEXT in finalBuffer so it doesn't disappear.
+            setTimeout(() => {
+                try { 
+                    speechSlots.clear(); 
+                    activeRecognition.start(); 
+                } catch(e) {}
+            }, 250);
+        }
+    };
 
     activeRecognition.start();
 }
 
-function stopSpeechRecognition() {
-    isListening = false; 
-    if (activeRecognition) { activeRecognition.stop(); }
-
-    // RESET: This ensures that when you manually click STOP, 
-    // the next session starts from zero (brand new).
-    finalBuffer = ""; 
-    seenSentences.clear(); 
-
-    document.getElementById('actionBtn').style.backgroundColor = "";
-    document.getElementById('actionBtn').innerHTML = '<i class="fas fa-microphone"></i> Start Voice Link';
-}
-
+// Update stopAllSensors to clear the Map too
 function stopAllSensors() {
     isListening = false;
     if (activeRecognition) { activeRecognition.stop(); }
     if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
     if (visionInterval) clearInterval(visionInterval);
     window.speechSynthesis.cancel();
-    lastDetectedObject = "";
     
-    // Full reset for cleanup
     finalBuffer = ""; 
-    seenSentences.clear(); 
+    speechSlots.clear(); // Clear the map
     
     document.getElementById('actionBtn').style.display = "none";
     document.getElementById('summarizeBtn').style.display = "none";
