@@ -1,6 +1,6 @@
 // 1. Global variables
-let speechSlots = new Map();
-let finalBuffer = ""; 
+let lockedTranscript = ""; // Confirmed text that never changes
+let lastLockedResultIndex = -1; // Track which results are already locked in
 let seenSentences = new Set(); // 100% Fix: Tracks unique phrases to block repetition
 let currentFacingMode = "environment";
 let track = null;
@@ -12,6 +12,7 @@ let isDashboardLogin = true;
 let lastDetectedObject = ""; // TRACKER: Prevents repeating the same object name
 
 const DEV_MODE = false;
+const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 // EMERGENCY RESET: Stops any ghost voices on load
 if (window.speechSynthesis) { window.speechSynthesis.cancel(); }
@@ -271,38 +272,63 @@ function startSpeechRecognition() {
     activeRecognition.continuous = true;
     activeRecognition.interimResults = true; 
     activeRecognition.lang = 'en-IN'; 
+    activeRecognition.maxAlternatives = 1;
 
     activeRecognition.onstart = () => {
         isListening = true;
+        lockedTranscript = ""; // Fresh start
+        lastLockedResultIndex = -1;
         document.getElementById('actionBtn').innerHTML = '<i class="fas fa-stop"></i> Stop Link';
         document.getElementById('actionBtn').style.backgroundColor = "#ff4444";
     };
 
     activeRecognition.onresult = (event) => {
-        let interim_transcript = "";
-        
-        // UNIQUE FIX: Use the result index as a unique ID (key)
-        // This stops the "I... I am... I am going" snowball.
+        let currentDisplay = ""; // Build complete display in real-time
+
+        // Process all results in order - both final and interim
         for (let i = 0; i < event.results.length; ++i) {
             let snippet = event.results[i][0].transcript.trim();
             
             if (event.results[i].isFinal) {
-                // If this index 'i' already exists, the Map replaces it.
-                // It NEVER appends duplicates.
-                speechSlots.set(i, snippet);
-            } else {
-                interim_transcript = snippet; 
+                // This result is finalized - lock it with period
+                if (i > lastLockedResultIndex) {
+                    // Add to locked transcript
+                    if (lockedTranscript) {
+                        lockedTranscript += ". ";
+                    }
+                    lockedTranscript += snippet;
+                    lastLockedResultIndex = i;
+                }
             }
         }
 
-        // Convert our unique slots back into a clean string
-        finalBuffer = Array.from(speechSlots.values()).join(". ") + (speechSlots.size > 0 ? ". " : "");
+        // REAL-TIME DISPLAY: Show locked text + all current interim/final results
+        // Start with locked (confirmed) text
+        currentDisplay = lockedTranscript;
+        
+        // Add all results from the last locked index onwards (not yet finalized)
+        let unlockedResults = [];
+        for (let i = lastLockedResultIndex + 1; i < event.results.length; ++i) {
+            if (event.results[i][0].transcript.trim()) {
+                unlockedResults.push(event.results[i][0].transcript.trim());
+            }
+        }
+
+        // Combine unlocked results with spaces (real-time typing effect)
+        if (unlockedResults.length > 0) {
+            if (currentDisplay) {
+                currentDisplay += ". ";
+            }
+            currentDisplay += unlockedResults.join(" ");
+        }
 
         if (logArea) {
-            if (logArea.innerText.includes("Waiting")) { logArea.innerText = ""; }
+            if (logArea.innerText.includes("Waiting")) { 
+                logArea.innerText = ""; 
+            }
             
-            // Render the clean, non-repeated history
-            logArea.innerText = finalBuffer + interim_transcript;
+            // Display real-time output
+            logArea.innerText = currentDisplay;
             logArea.scrollTop = logArea.scrollHeight;
 
             if (logArea.innerText.trim().length > 5) {
@@ -311,32 +337,50 @@ function startSpeechRecognition() {
         }
     };
 
+    activeRecognition.onerror = (event) => {
+        console.warn("Speech Recognition Error:", event.error);
+    };
+
     activeRecognition.onend = () => {
         if (isListening) {
-            // When the mic restarts (silence), we clear slots for the NEW session
-            // but keep the TEXT in finalBuffer so it doesn't disappear.
+            // Smooth restart
             setTimeout(() => {
                 try { 
-                    speechSlots.clear(); 
                     activeRecognition.start(); 
-                } catch(e) {}
-            }, 250);
+                    console.log("Neural Link: Persistent Connection Re-established.");
+                } catch(e) { 
+                    console.log("Neural Link: Connection already active."); 
+                }
+            }, 500); 
         }
     };
 
     activeRecognition.start();
 }
 
-// Update stopAllSensors to clear the Map too
+function stopSpeechRecognition() {
+    isListening = false; 
+    if (activeRecognition) { activeRecognition.stop(); }
+
+    // Reset for next session
+    lastLockedResultIndex = -1;
+
+    document.getElementById('actionBtn').style.backgroundColor = "";
+    document.getElementById('actionBtn').innerHTML = '<i class="fas fa-microphone"></i> Start Voice Link';
+}
+
 function stopAllSensors() {
     isListening = false;
     if (activeRecognition) { activeRecognition.stop(); }
     if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
     if (visionInterval) clearInterval(visionInterval);
     window.speechSynthesis.cancel();
+    lastDetectedObject = "";
     
-    finalBuffer = ""; 
-    speechSlots.clear(); // Clear the map
+    // Full reset for cleanup
+    lockedTranscript = "";
+    lastLockedResultIndex = -1;
+    seenSentences.clear(); 
     
     document.getElementById('actionBtn').style.display = "none";
     document.getElementById('summarizeBtn').style.display = "none";
