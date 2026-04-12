@@ -1,7 +1,4 @@
 // 1. Global variables
-let allFinalResults = []; // FIXED: Store ALL final results we've ever seen
-let lastLockedResultIndex = -1; // Track which results are already locked in
-let seenSentences = new Set(); // 100% Fix: Tracks unique phrases to block repetition
 let currentFacingMode = "environment";
 let track = null;
 let activeStream = null;
@@ -11,8 +8,11 @@ let activeRecognition = null;
 let isDashboardLogin = true;
 let lastDetectedObject = ""; // TRACKER: Prevents repeating the same object name
 
+// ✅ NEW (speech fix variables)
+let finalTranscript = "";
+let restartTimeout = null;
+
 const DEV_MODE = false;
-const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 // EMERGENCY RESET: Stops any ghost voices on load
 if (window.speechSynthesis) { window.speechSynthesis.cancel(); }
@@ -93,7 +93,6 @@ async function loadVisionModule() {
     
     await startCamera(currentFacingMode);
 
-    // Zoom hardware link
     const zoomInput = document.getElementById('zoomRange');
     if(zoomInput) {
         zoomInput.addEventListener('input', async (e) => {
@@ -142,7 +141,6 @@ async function startCamera(mode) {
     } catch (e) { console.error("Camera Error:", e); }
 }
 
-// Global functions for the buttons
 window.switchCamera = async function() {
     currentFacingMode = (currentFacingMode === "user") ? "environment" : "user";
     await startCamera(currentFacingMode);
@@ -225,7 +223,6 @@ async function saveToHistory(rawText, summary) {
 }
 
 async function syncWithAtlas() {
-    // Only pull from cloud if local storage is empty to avoid overwriting deletions
     let localData = JSON.parse(localStorage.getItem('incept_memories') || "[]");
     if (localData.length > 0) return; 
 
@@ -263,117 +260,95 @@ function loadAudioModule() {
 
 function toggleListening() { if (!isListening) startSpeechRecognition(); else stopSpeechRecognition(); }
 
+// ✅ UPDATED SPEECH FUNCTION
 function startSpeechRecognition() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) return;
+
     const logArea = document.getElementById('audioLogs');
+
     activeRecognition = new SpeechRecognition();
-    
     activeRecognition.continuous = true;
-    activeRecognition.interimResults = true; 
-    activeRecognition.lang = 'en-IN'; 
-    activeRecognition.maxAlternatives = 1;
+    activeRecognition.interimResults = true;
+    activeRecognition.lang = 'en-PK';
 
     activeRecognition.onstart = () => {
         isListening = true;
-        allFinalResults = []; // Fresh start with empty array
-        lastLockedResultIndex = -1;
+        finalTranscript = "";
         document.getElementById('actionBtn').innerHTML = '<i class="fas fa-stop"></i> Stop Link';
         document.getElementById('actionBtn').style.backgroundColor = "#ff4444";
-        console.log("Speech Recognition Started - Fresh Session");
     };
 
     activeRecognition.onresult = (event) => {
-        // STEP 1: Collect NEW final results only
-        for (let i = 0; i < event.results.length; ++i) {
+        let interimTranscript = "";
+
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+            let text = event.results[i][0].transcript.trim();
+
             if (event.results[i].isFinal) {
-                let snippet = event.results[i][0].transcript.trim();
-                
-                // Only add if we haven't seen this index before
-                if (i > lastLockedResultIndex && snippet) {
-                    allFinalResults.push(snippet);
-                    lastLockedResultIndex = i;
+                if (!finalTranscript.includes(text)) {
+                    finalTranscript += text + ". ";
                 }
+            } else {
+                interimTranscript = text;
             }
         }
 
-        // STEP 2: Build locked transcript from allFinalResults (never loses data)
-        let lockedTranscript = allFinalResults.join(". ");
-        if (allFinalResults.length > 0 && lockedTranscript) {
-            lockedTranscript += ". ";
-        }
-
-        // STEP 3: Get current interim text
-        let interimText = "";
-        if (event.results.length > 0) {
-            let lastIndex = event.results.length - 1;
-            if (!event.results[lastIndex].isFinal) {
-                interimText = event.results[lastIndex][0].transcript.trim();
-            }
-        }
-
-        // STEP 4: Display = locked text + interim being typed
-        let displayText = lockedTranscript + interimText;
+        let fullText = finalTranscript + interimTranscript;
+        fullText = cleanTranscript(fullText);
 
         if (logArea) {
-            if (logArea.innerText.includes("Waiting")) { 
-                logArea.innerText = ""; 
-            }
-            
-            logArea.innerText = displayText;
-            logArea.scrollTop = logArea.scrollHeight;
-
-            if (logArea.innerText.trim().length > 5) {
-                document.getElementById('summarizeBtn').style.display = "block";
-            }
+            logArea.innerText = fullText;
         }
-    };
 
-    activeRecognition.onerror = (event) => {
-        console.warn("Speech Recognition Error:", event.error);
+        if (fullText.trim().length > 5) {
+            document.getElementById('summarizeBtn').style.display = "block";
+        }
     };
 
     activeRecognition.onend = () => {
         if (isListening) {
-            // Smooth restart
-            setTimeout(() => {
-                try { 
-                    activeRecognition.start(); 
-                    console.log("Neural Link: Persistent Connection Re-established.");
-                } catch(e) { 
-                    console.log("Neural Link: Connection already active."); 
-                }
-            }, 500); 
+            restartTimeout = setTimeout(() => {
+                try { activeRecognition.start(); } catch (e) {}
+            }, 500);
+        }
+    };
+
+    activeRecognition.onerror = (event) => {
+        if (event.error === "no-speech" || event.error === "audio-capture") {
+            if (isListening) {
+                setTimeout(() => {
+                    try { activeRecognition.start(); } catch(e){}
+                }, 500);
+            }
         }
     };
 
     activeRecognition.start();
 }
 
+// ✅ CLEANING FUNCTION
+function cleanTranscript(text) {
+    return text
+        .replace(/\b(\w+)( \1\b)+/gi, '$1')
+        .replace(/\s+/g, " ")
+        .replace(/\.{2,}/g, ".")
+        .trim();
+}
+
 function stopSpeechRecognition() {
-    isListening = false; 
-    if (activeRecognition) { activeRecognition.stop(); }
-
-    // Reset for next session
-    lastLockedResultIndex = -1;
-
+    if (activeRecognition) { activeRecognition.stop(); isListening = false; }
+    clearTimeout(restartTimeout);
     document.getElementById('actionBtn').style.backgroundColor = "";
     document.getElementById('actionBtn').innerHTML = '<i class="fas fa-microphone"></i> Start Voice Link';
 }
 
 function stopAllSensors() {
-    isListening = false;
-    if (activeRecognition) { activeRecognition.stop(); }
+    if (activeRecognition) { activeRecognition.stop(); isListening = false; }
     if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
     if (visionInterval) clearInterval(visionInterval);
     window.speechSynthesis.cancel();
     lastDetectedObject = "";
-    
-    // Full reset for cleanup
-    allFinalResults = [];
-    lastLockedResultIndex = -1;
-    seenSentences.clear(); 
-    
     document.getElementById('actionBtn').style.display = "none";
     document.getElementById('summarizeBtn').style.display = "none";
 }
