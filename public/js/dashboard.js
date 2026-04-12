@@ -1,5 +1,5 @@
 // 1. Global variables
-let lockedTranscript = ""; // Confirmed text that never changes
+let allFinalResults = []; // FIXED: Store ALL final results we've ever seen
 let lastLockedResultIndex = -1; // Track which results are already locked in
 let seenSentences = new Set(); // 100% Fix: Tracks unique phrases to block repetition
 let currentFacingMode = "environment";
@@ -276,7 +276,7 @@ function startSpeechRecognition() {
 
     activeRecognition.onstart = () => {
         isListening = true;
-        lockedTranscript = ""; // Fresh start
+        allFinalResults = []; // Fresh start with empty array
         lastLockedResultIndex = -1;
         document.getElementById('actionBtn').innerHTML = '<i class="fas fa-stop"></i> Stop Link';
         document.getElementById('actionBtn').style.backgroundColor = "#ff4444";
@@ -284,82 +284,43 @@ function startSpeechRecognition() {
     };
 
     activeRecognition.onresult = (event) => {
-        let currentDisplay = ""; // Build complete display in real-time
-
-        // Process all results in order - both final and interim
+        // STEP 1: Collect NEW final results only
         for (let i = 0; i < event.results.length; ++i) {
-            let snippet = event.results[i][0].transcript.trim();
-            
-            if (event.results[i].isFinal && snippet) {
-                // This result is finalized - lock it with period
-                if (i > lastLockedResultIndex) {
-                    // Compare word-by-word to avoid substring issues
-                    let lockedWords = lockedTranscript.toLowerCase().split(/\s+/);
-                    let snippetWords = snippet.toLowerCase().split(/\s+/);
-                    
-                    // Check if this snippet is genuinely new (not already in locked text)
-                    let isNewContent = true;
-                    
-                    // If locked text ends with the same words as the snippet starts with, it's a duplicate
-                    if (lockedWords.length > 0 && snippetWords.length > 0) {
-                        // Check if snippet is already fully covered in locked transcript
-                        if (lockedTranscript.toLowerCase().includes(snippet.toLowerCase())) {
-                            isNewContent = false;
-                        }
-                    }
-                    
-                    if (isNewContent) {
-                        // Add to locked transcript
-                        if (lockedTranscript) {
-                            lockedTranscript += ". ";
-                        }
-                        lockedTranscript += snippet;
-                    }
-                    
+            if (event.results[i].isFinal) {
+                let snippet = event.results[i][0].transcript.trim();
+                
+                // Only add if we haven't seen this index before
+                if (i > lastLockedResultIndex && snippet) {
+                    allFinalResults.push(snippet);
                     lastLockedResultIndex = i;
                 }
             }
         }
 
-        // REAL-TIME DISPLAY: Show locked text + all current interim/final results
-        currentDisplay = lockedTranscript;
-        
-        // Add all results from the last locked index onwards (not yet finalized)
-        let unlockedResults = [];
-        let lastLockedLower = lockedTranscript.toLowerCase();
-        
-        for (let i = lastLockedResultIndex + 1; i < event.results.length; ++i) {
-            let snippet = event.results[i][0].transcript.trim();
-            if (snippet && snippet.length > 0) {
-                let snippetLower = snippet.toLowerCase();
-                
-                // Only add if NOT already in locked transcript
-                if (!lastLockedLower.includes(snippetLower)) {
-                    unlockedResults.push(snippet);
-                }
+        // STEP 2: Build locked transcript from allFinalResults (never loses data)
+        let lockedTranscript = allFinalResults.join(". ");
+        if (allFinalResults.length > 0 && lockedTranscript) {
+            lockedTranscript += ". ";
+        }
+
+        // STEP 3: Get current interim text
+        let interimText = "";
+        if (event.results.length > 0) {
+            let lastIndex = event.results.length - 1;
+            if (!event.results[lastIndex].isFinal) {
+                interimText = event.results[lastIndex][0].transcript.trim();
             }
         }
 
-        // Combine unlocked results with spaces (real-time typing effect)
-        if (unlockedResults.length > 0) {
-            // Remove duplicates from unlockedResults itself
-            unlockedResults = [...new Set(unlockedResults.map(r => r.toLowerCase()))].map(r => 
-                unlockedResults.find(orig => orig.toLowerCase() === r)
-            );
-            
-            if (currentDisplay) {
-                currentDisplay += ". ";
-            }
-            currentDisplay += unlockedResults.join(" ");
-        }
+        // STEP 4: Display = locked text + interim being typed
+        let displayText = lockedTranscript + interimText;
 
         if (logArea) {
             if (logArea.innerText.includes("Waiting")) { 
                 logArea.innerText = ""; 
             }
             
-            // Display real-time output
-            logArea.innerText = currentDisplay;
+            logArea.innerText = displayText;
             logArea.scrollTop = logArea.scrollHeight;
 
             if (logArea.innerText.trim().length > 5) {
@@ -409,7 +370,7 @@ function stopAllSensors() {
     lastDetectedObject = "";
     
     // Full reset for cleanup
-    lockedTranscript = "";
+    allFinalResults = [];
     lastLockedResultIndex = -1;
     seenSentences.clear(); 
     
