@@ -268,59 +268,54 @@ function startSpeechRecognition() {
     const logArea = document.getElementById('audioLogs');
 
     activeRecognition = new SpeechRecognition();
-    activeRecognition.continuous = true;
-    activeRecognition.interimResults = true;
+    activeRecognition.continuous = false; // ❗ IMPORTANT CHANGE
+    activeRecognition.interimResults = false; // ❗ IMPORTANT CHANGE
     activeRecognition.lang = 'en-PK';
+
+    let buffer = "";
 
     activeRecognition.onstart = () => {
         isListening = true;
-        finalTranscript = "";
         document.getElementById('actionBtn').innerHTML = '<i class="fas fa-stop"></i> Stop Link';
         document.getElementById('actionBtn').style.backgroundColor = "#ff4444";
     };
 
     activeRecognition.onresult = (event) => {
-        let interimTranscript = "";
+        let text = event.results[0][0].transcript.trim();
 
-        for (let i = event.resultIndex; i < event.results.length; ++i) {
-            let text = event.results[i][0].transcript.trim();
+        if (text) {
+            buffer += text + ". ";
+            buffer = cleanTranscript(buffer);
 
-            if (event.results[i].isFinal) {
-                if (!finalTranscript.includes(text)) {
-                    finalTranscript += text + ". ";
-                }
-            } else {
-                interimTranscript = text;
+            if (logArea) {
+                logArea.innerText = buffer;
             }
-        }
 
-        let fullText = finalTranscript + interimTranscript;
-        fullText = cleanTranscript(fullText);
-
-        if (logArea) {
-            logArea.innerText = fullText;
-        }
-
-        if (fullText.trim().length > 5) {
             document.getElementById('summarizeBtn').style.display = "block";
         }
     };
 
     activeRecognition.onend = () => {
+        // 🔁 AUTO RESTART LOOP (KEY FIX)
         if (isListening) {
-            restartTimeout = setTimeout(() => {
-                try { activeRecognition.start(); } catch (e) {}
-            }, 500);
+            setTimeout(() => {
+                try {
+                    activeRecognition.start();
+                } catch (e) {}
+            }, 300);
         }
     };
 
-    activeRecognition.onerror = (event) => {
-        if (event.error === "no-speech" || event.error === "audio-capture") {
-            if (isListening) {
-                setTimeout(() => {
-                    try { activeRecognition.start(); } catch(e){}
-                }, 500);
-            }
+    activeRecognition.onerror = (e) => {
+        console.log("Speech error:", e.error);
+
+        // 🔁 force restart on mobile crash
+        if (isListening) {
+            setTimeout(() => {
+                try {
+                    activeRecognition.start();
+                } catch (err) {}
+            }, 500);
         }
     };
 
