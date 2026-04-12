@@ -175,10 +175,14 @@ async function saveAndSummarize() {
         alert("No data captured."); return;
     }
     summarizeBtn.disabled = true;
-    summarizeBtn.innerHTML = '<i class="fas fa-microchip fa-spin"></i> ANALYZING...';
+   summarizeBtn.innerHTML = '<i class="fas fa-microchip fa-spin"></i> ANALYZING...';
+    
     setTimeout(async () => {
         const localSummary = generateLocalSummary(transcript);
-        renderSummaryUI(localSummary, transcript);
+        
+        // THIS IS THE FUNCTION CALLING THE UI UPDATE
+        renderSummaryUI(localSummary, transcript); 
+        
         await saveToHistory(transcript, localSummary);
         triggerBionicVibration(200);
     }, 1200);
@@ -191,14 +195,17 @@ function renderSummaryUI(summaryHtml, originalTranscript) {
     logs.innerHTML = `
         <div style="color: #888; font-size: 0.85rem; margin-bottom: 15px; font-style: italic;">"${originalTranscript}"</div>
         <div style="background: rgba(0,210,255,0.1); padding: 15px; border-radius: 10px; border-left: 3px solid #00d2ff;">
-            <h3 style="color: #00d2ff; font-size: 0.9rem; margin-top: 0;"><i class="fas fa-microchip"></i> NEURAL SUMMARY</h3>
+            
+            <h3 style="color: #00d2ff; font-size: 0.9rem; margin-top: 0;"><i class="fas fa-microchip"></i> NEURAL ANALYSIS</h3>
+            
             <div style="color: #fff; line-height: 1.6;">${summaryHtml}</div>
         </div>`;
+    summarizeBtn.innerHTML = '<i class="fas fa-magic"></i> Analyze & Save';
+    // This part resets the button to view history after saving
     summarizeBtn.innerHTML = '<i class="fas fa-history"></i> Access Memories';
     summarizeBtn.onclick = () => { window.speechSynthesis.cancel(); window.location.href = 'history.html'; };
     summarizeBtn.disabled = false;
 }
-
 async function saveToHistory(rawText, summary) {
     const cloudMemory = {
         title: rawText.includes("DETECTED:") ? "Vision Memory" : "Audio Memory",
@@ -251,6 +258,7 @@ function loadAudioModule() {
     const display = document.getElementById('displayArea');
     display.innerHTML = `<div id="audioLogs" style="background: rgba(0,0,0,0.3); padding: 20px; border-radius: 10px; min-height: 100px; color: #00d2ff;">Waiting for audio link...</div>`;
     document.getElementById('actionBtn').style.display = "block";
+    document.getElementById('summarizeBtn').innerHTML = '<i class="fas fa-magic"></i> Analyze & Save';
     document.getElementById('actionBtn').innerHTML = '<i class="fas fa-microphone"></i> Start Voice Link';
     document.getElementById('summarizeBtn').style.display = "none";
     applyBionicHoverEffects();
@@ -271,24 +279,50 @@ function startSpeechRecognition() {
         document.getElementById('actionBtn').innerHTML = '<i class="fas fa-stop"></i> Stop Link';
         document.getElementById('actionBtn').style.backgroundColor = "#ff4444";
     };
+
     activeRecognition.onresult = (event) => {
-        const transcript = Array.from(event.results).map(r => r[0].transcript).join('');
-        if(logArea) {
-            logArea.innerText = transcript;
-            if (transcript.trim().length > 5) document.getElementById('summarizeBtn').style.display = "block";
+        let final_transcript = "";
+        // FIX: Start only from the new result index to prevent mobile repetition
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+            if (event.results[i].isFinal) {
+                final_transcript += event.results[i][0].transcript;
+            }
+        }
+
+        if(logArea && final_transcript !== "") {
+            // Remove the 'Waiting' placeholder if it's there
+            if (logArea.innerText === "Waiting for audio link...") { logArea.innerText = ""; }
+            
+            // Append the confirmed text only
+            logArea.innerText += final_transcript + " ";
+            
+            if (logArea.innerText.trim().length > 5) {
+                document.getElementById('summarizeBtn').style.display = "block";
+            }
         }
     };
+
+    // FIX: Restarts the mic on mobile if it pauses while the 'Link' is still active
+    activeRecognition.onend = () => {
+        if (isListening) {
+            try { activeRecognition.start(); } catch(e) { console.log("Re-linking..."); }
+        }
+    };
+
     activeRecognition.start();
 }
 
 function stopSpeechRecognition() {
-    if (activeRecognition) { activeRecognition.stop(); isListening = false; }
+    if (activeRecognition) { 
+        isListening = false; // Set to false FIRST so onend doesn't restart it
+        activeRecognition.stop(); 
+    }
     document.getElementById('actionBtn').style.backgroundColor = "";
     document.getElementById('actionBtn').innerHTML = '<i class="fas fa-microphone"></i> Start Voice Link';
 }
 
 function stopAllSensors() {
-    if (activeRecognition) { activeRecognition.stop(); isListening = false; }
+    if (activeRecognition) { isListening = false; activeRecognition.stop(); }
     if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
     if (visionInterval) clearInterval(visionInterval);
     window.speechSynthesis.cancel();
