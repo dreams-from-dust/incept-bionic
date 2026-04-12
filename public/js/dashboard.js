@@ -104,14 +104,19 @@ async function startCamera(mode) {
     if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); }
     try {
         activeStream = await navigator.mediaDevices.getUserMedia({ 
-            video: { facingMode: mode, zoom: true } 
+            video: { facingMode: mode } 
         });
         const videoElement = document.getElementById('webcam');
         if (videoElement) { videoElement.srcObject = activeStream; }
         track = activeStream.getVideoTracks()[0];
 
+        // LOAD MODEL ONCE
         if (typeof cocoSsd !== 'undefined') {
-            const model = await cocoSsd.load();
+            const visionLogs = document.getElementById('visionLogs');
+            visionLogs.innerText = "LOADING NEURAL ENGINE...";
+            const model = await cocoSsd.load(); // Load once here
+            visionLogs.innerText = "AI LENS: ACTIVE";
+
             if (visionInterval) clearInterval(visionInterval);
             visionInterval = setInterval(async () => {
                 if (activeStream && activeStream.active && videoElement && videoElement.readyState === 4) {
@@ -133,7 +138,7 @@ async function startCamera(mode) {
                         }
                     } else { lastDetectedObject = ""; }
                 }
-            }, 3000);
+            }, 1500);
         }
     } catch (e) { console.error("Camera Error:", e); }
 }
@@ -271,9 +276,11 @@ function startSpeechRecognition() {
     if (!SpeechRecognition) return;
     const logArea = document.getElementById('audioLogs');
     activeRecognition = new SpeechRecognition();
+    
     activeRecognition.continuous = true;
-    activeRecognition.interimResults = true;
+    activeRecognition.interimResults = true; // Required for fast processing
     activeRecognition.lang = 'en-IN'; 
+
     activeRecognition.onstart = () => {
         isListening = true;
         document.getElementById('actionBtn').innerHTML = '<i class="fas fa-stop"></i> Stop Link';
@@ -281,31 +288,43 @@ function startSpeechRecognition() {
     };
 
     activeRecognition.onresult = (event) => {
+        let interim_transcript = "";
         let final_transcript = "";
-        // FIX: Start only from the new result index to prevent mobile repetition
+
         for (let i = event.resultIndex; i < event.results.length; ++i) {
             if (event.results[i].isFinal) {
                 final_transcript += event.results[i][0].transcript;
+            } else {
+                interim_transcript += event.results[i][0].transcript;
             }
         }
 
-        if(logArea && final_transcript !== "") {
-            // Remove the 'Waiting' placeholder if it's there
+        if (logArea) {
+            // Remove placeholder
             if (logArea.innerText === "Waiting for audio link...") { logArea.innerText = ""; }
-            
-            // Append the confirmed text only
-            logArea.innerText += final_transcript + " ";
-            
+
+            // FIX: We only append "final" results to the permanent record
+            if (final_transcript !== "") {
+                // Check if the last character is a space to prevent merging words
+                const separator = logArea.getAttribute('data-last-final') ? " " : "";
+                logArea.innerText += separator + final_transcript.trim();
+                logArea.setAttribute('data-last-final', 'true');
+            }
+
+            // OPTIONAL: You can show the "interim" text in a different color or ignore it for speed
             if (logArea.innerText.trim().length > 5) {
                 document.getElementById('summarizeBtn').style.display = "block";
             }
         }
     };
 
-    // FIX: Restarts the mic on mobile if it pauses while the 'Link' is still active
+    // KEEP ALIVE: Restarts immediately if the browser cuts the mic due to silence
     activeRecognition.onend = () => {
         if (isListening) {
-            try { activeRecognition.start(); } catch(e) { console.log("Re-linking..."); }
+            try { 
+                activeRecognition.start(); 
+                console.log("Neural Link: Auto-reconnecting...");
+            } catch(e) { /* Already started */ }
         }
     };
 
