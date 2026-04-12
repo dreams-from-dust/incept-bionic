@@ -284,9 +284,16 @@ function startSpeechRecognition() {
             let snippet = event.results[i][0].transcript.trim();
             
             if (event.results[i].isFinal) {
-                if (!seenSentences.has(snippet)) {
-                    finalBuffer += snippet + ". "; 
-                    seenSentences.add(snippet); 
+                // SMART DEDUPLICATION: 
+                // Check if the new snippet already exists at the end of our buffer.
+                // If the buffer already ends with this text, we don't add it again.
+                if (!finalBuffer.toLowerCase().trim().endsWith(snippet.toLowerCase())) {
+                    
+                    // Also check our Set for phrase-level duplicates
+                    if (!seenSentences.has(snippet)) {
+                        finalBuffer += snippet + ". "; 
+                        seenSentences.add(snippet); 
+                    }
                 }
             } else {
                 interim_transcript += snippet;
@@ -295,6 +302,9 @@ function startSpeechRecognition() {
 
         if (logArea) {
             if (logArea.innerText.includes("Waiting")) { logArea.innerText = ""; }
+            
+            // We only show the finalBuffer. 
+            // This stops the "I... I am... I am going" snowball effect.
             logArea.innerText = finalBuffer + interim_transcript;
             logArea.scrollTop = logArea.scrollHeight;
 
