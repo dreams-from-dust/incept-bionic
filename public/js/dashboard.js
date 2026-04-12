@@ -271,14 +271,20 @@ function loadAudioModule() {
 
 function toggleListening() { if (!isListening) startSpeechRecognition(); else stopSpeechRecognition(); }
 
+// 1. GLOBAL VARIABLES - Ensure finalBuffer is here
+let finalBuffer = ""; 
+
+/** 5. AUDIO MODULE - UPDATED FOR MOBILE ACCURACY **/
+
 function startSpeechRecognition() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) return;
+    
     const logArea = document.getElementById('audioLogs');
     activeRecognition = new SpeechRecognition();
     
     activeRecognition.continuous = true;
-    activeRecognition.interimResults = true; // Required for fast processing
+    activeRecognition.interimResults = true; 
     activeRecognition.lang = 'en-IN'; 
 
     activeRecognition.onstart = () => {
@@ -289,43 +295,47 @@ function startSpeechRecognition() {
 
     activeRecognition.onresult = (event) => {
         let interim_transcript = "";
-        let final_transcript = "";
-
+        
+        // Loop through results starting from the newest index
         for (let i = event.resultIndex; i < event.results.length; ++i) {
+            const transcriptSnippet = event.results[i][0].transcript;
             if (event.results[i].isFinal) {
-                final_transcript += event.results[i][0].transcript;
+                // Confirm the text permanently in the JavaScript buffer
+                finalBuffer += transcriptSnippet + " ";
             } else {
-                interim_transcript += event.results[i][0].transcript;
+                // Keep the "fast" live guessing text temporary
+                interim_transcript += transcriptSnippet;
             }
         }
 
         if (logArea) {
-            // Remove placeholder
             if (logArea.innerText === "Waiting for audio link...") { logArea.innerText = ""; }
+            
+            // REFRESH the screen instead of appending. This kills the repetition.
+            logArea.innerText = finalBuffer + interim_transcript;
+            
+            // Keep the latest words in view
+            logArea.scrollTop = logArea.scrollHeight;
 
-            // FIX: We only append "final" results to the permanent record
-            if (final_transcript !== "") {
-                // Check if the last character is a space to prevent merging words
-                const separator = logArea.getAttribute('data-last-final') ? " " : "";
-                logArea.innerText += separator + final_transcript.trim();
-                logArea.setAttribute('data-last-final', 'true');
-            }
-
-            // OPTIONAL: You can show the "interim" text in a different color or ignore it for speed
             if (logArea.innerText.trim().length > 5) {
                 document.getElementById('summarizeBtn').style.display = "block";
             }
         }
     };
 
-    // KEEP ALIVE: Restarts immediately if the browser cuts the mic due to silence
+    // KEEP ALIVE: Restarts if mobile cuts the mic due to silence
     activeRecognition.onend = () => {
         if (isListening) {
             try { 
                 activeRecognition.start(); 
                 console.log("Neural Link: Auto-reconnecting...");
-            } catch(e) { /* Already started */ }
+            } catch(e) { /* Already active */ }
         }
+    };
+
+    activeRecognition.onerror = (e) => {
+        console.error("Link Error:", e.error);
+        if(e.error === 'not-allowed') isListening = false;
     };
 
     activeRecognition.start();
@@ -333,19 +343,23 @@ function startSpeechRecognition() {
 
 function stopSpeechRecognition() {
     if (activeRecognition) { 
-        isListening = false; // Set to false FIRST so onend doesn't restart it
+        isListening = false; 
         activeRecognition.stop(); 
     }
+    // Reset buffer for the next fresh session
+    finalBuffer = ""; 
     document.getElementById('actionBtn').style.backgroundColor = "";
     document.getElementById('actionBtn').innerHTML = '<i class="fas fa-microphone"></i> Start Voice Link';
 }
 
 function stopAllSensors() {
-    if (activeRecognition) { isListening = false; activeRecognition.stop(); }
+    isListening = false; 
+    if (activeRecognition) { activeRecognition.stop(); }
     if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
     if (visionInterval) clearInterval(visionInterval);
     window.speechSynthesis.cancel();
     lastDetectedObject = "";
+    finalBuffer = ""; // Reset buffer here too
     document.getElementById('actionBtn').style.display = "none";
     document.getElementById('summarizeBtn').style.display = "none";
 }
