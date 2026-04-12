@@ -1,4 +1,5 @@
 // 1. Global variables
+let finalBuffer = "";
 let currentFacingMode = "environment";
 let track = null;
 let activeStream = null;
@@ -104,19 +105,14 @@ async function startCamera(mode) {
     if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); }
     try {
         activeStream = await navigator.mediaDevices.getUserMedia({ 
-            video: { facingMode: mode } 
+            video: { facingMode: mode, zoom: true } 
         });
         const videoElement = document.getElementById('webcam');
         if (videoElement) { videoElement.srcObject = activeStream; }
         track = activeStream.getVideoTracks()[0];
 
-        // LOAD MODEL ONCE
         if (typeof cocoSsd !== 'undefined') {
-            const visionLogs = document.getElementById('visionLogs');
-            visionLogs.innerText = "LOADING NEURAL ENGINE...";
-            const model = await cocoSsd.load(); // Load once here
-            visionLogs.innerText = "AI LENS: ACTIVE";
-
+            const model = await cocoSsd.load();
             if (visionInterval) clearInterval(visionInterval);
             visionInterval = setInterval(async () => {
                 if (activeStream && activeStream.active && videoElement && videoElement.readyState === 4) {
@@ -180,14 +176,10 @@ async function saveAndSummarize() {
         alert("No data captured."); return;
     }
     summarizeBtn.disabled = true;
-   summarizeBtn.innerHTML = '<i class="fas fa-microchip fa-spin"></i> ANALYZING...';
-    
+    summarizeBtn.innerHTML = '<i class="fas fa-microchip fa-spin"></i> ANALYZING...';
     setTimeout(async () => {
         const localSummary = generateLocalSummary(transcript);
-        
-        // THIS IS THE FUNCTION CALLING THE UI UPDATE
-        renderSummaryUI(localSummary, transcript); 
-        
+        renderSummaryUI(localSummary, transcript);
         await saveToHistory(transcript, localSummary);
         triggerBionicVibration(200);
     }, 1200);
@@ -200,17 +192,14 @@ function renderSummaryUI(summaryHtml, originalTranscript) {
     logs.innerHTML = `
         <div style="color: #888; font-size: 0.85rem; margin-bottom: 15px; font-style: italic;">"${originalTranscript}"</div>
         <div style="background: rgba(0,210,255,0.1); padding: 15px; border-radius: 10px; border-left: 3px solid #00d2ff;">
-            
-            <h3 style="color: #00d2ff; font-size: 0.9rem; margin-top: 0;"><i class="fas fa-microchip"></i> NEURAL ANALYSIS</h3>
-            
+            <h3 style="color: #00d2ff; font-size: 0.9rem; margin-top: 0;"><i class="fas fa-microchip"></i> NEURAL SUMMARY</h3>
             <div style="color: #fff; line-height: 1.6;">${summaryHtml}</div>
         </div>`;
-    summarizeBtn.innerHTML = '<i class="fas fa-magic"></i> Analyze & Save';
-    // This part resets the button to view history after saving
     summarizeBtn.innerHTML = '<i class="fas fa-history"></i> Access Memories';
     summarizeBtn.onclick = () => { window.speechSynthesis.cancel(); window.location.href = 'history.html'; };
     summarizeBtn.disabled = false;
 }
+
 async function saveToHistory(rawText, summary) {
     const cloudMemory = {
         title: rawText.includes("DETECTED:") ? "Vision Memory" : "Audio Memory",
@@ -263,23 +252,17 @@ function loadAudioModule() {
     const display = document.getElementById('displayArea');
     display.innerHTML = `<div id="audioLogs" style="background: rgba(0,0,0,0.3); padding: 20px; border-radius: 10px; min-height: 100px; color: #00d2ff;">Waiting for audio link...</div>`;
     document.getElementById('actionBtn').style.display = "block";
-    document.getElementById('summarizeBtn').innerHTML = '<i class="fas fa-magic"></i> Analyze & Save';
     document.getElementById('actionBtn').innerHTML = '<i class="fas fa-microphone"></i> Start Voice Link';
     document.getElementById('summarizeBtn').style.display = "none";
+    document.getElementById('summarizeBtn').innerHTML = '<i class="fas fa-magic"></i> Analyze & Save';
     applyBionicHoverEffects();
 }
 
 function toggleListening() { if (!isListening) startSpeechRecognition(); else stopSpeechRecognition(); }
 
-// 1. GLOBAL VARIABLES - Ensure finalBuffer is here
-let finalBuffer = ""; 
-
-/** 5. AUDIO MODULE - UPDATED FOR MOBILE ACCURACY **/
-
 function startSpeechRecognition() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) return;
-    
     const logArea = document.getElementById('audioLogs');
     activeRecognition = new SpeechRecognition();
     
@@ -296,25 +279,24 @@ function startSpeechRecognition() {
     activeRecognition.onresult = (event) => {
         let interim_transcript = "";
         
-        // Loop through results starting from the newest index
+        // Use resultIndex to ONLY process brand new speech data
         for (let i = event.resultIndex; i < event.results.length; ++i) {
-            const transcriptSnippet = event.results[i][0].transcript;
+            let snippet = event.results[i][0].transcript;
             if (event.results[i].isFinal) {
-                // Confirm the text permanently in the JavaScript buffer
-                finalBuffer += transcriptSnippet + " ";
+                // Add a period after final sentences for better AI reading rhythm
+                finalBuffer += snippet.trim() + ". "; 
             } else {
-                // Keep the "fast" live guessing text temporary
-                interim_transcript += transcriptSnippet;
+                interim_transcript += snippet;
             }
         }
 
         if (logArea) {
-            if (logArea.innerText === "Waiting for audio link...") { logArea.innerText = ""; }
+            if (logArea.innerText.includes("Waiting")) { logArea.innerText = ""; }
             
-            // REFRESH the screen instead of appending. This kills the repetition.
+            // Overwrite screen with Clean History + Live Guessing
             logArea.innerText = finalBuffer + interim_transcript;
             
-            // Keep the latest words in view
+            // Auto-scroll for mobile visibility
             logArea.scrollTop = logArea.scrollHeight;
 
             if (logArea.innerText.trim().length > 5) {
@@ -323,7 +305,7 @@ function startSpeechRecognition() {
         }
     };
 
-    // KEEP ALIVE: Restarts if mobile cuts the mic due to silence
+    // FIX: Restarts mic automatically if it times out due to silence
     activeRecognition.onend = () => {
         if (isListening) {
             try { 
@@ -333,33 +315,25 @@ function startSpeechRecognition() {
         }
     };
 
-    activeRecognition.onerror = (e) => {
-        console.error("Link Error:", e.error);
-        if(e.error === 'not-allowed') isListening = false;
-    };
-
     activeRecognition.start();
 }
 
 function stopSpeechRecognition() {
-    if (activeRecognition) { 
-        isListening = false; 
-        activeRecognition.stop(); 
-    }
-    // Reset buffer for the next fresh session
-    finalBuffer = ""; 
+    isListening = false; // Set to false first so onend doesn't restart it
+    if (activeRecognition) { activeRecognition.stop(); }
     document.getElementById('actionBtn').style.backgroundColor = "";
     document.getElementById('actionBtn').innerHTML = '<i class="fas fa-microphone"></i> Start Voice Link';
 }
 
+// Update your stopAllSensors to clear the buffer for next time
 function stopAllSensors() {
-    isListening = false; 
+    isListening = false;
     if (activeRecognition) { activeRecognition.stop(); }
     if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
     if (visionInterval) clearInterval(visionInterval);
     window.speechSynthesis.cancel();
     lastDetectedObject = "";
-    finalBuffer = ""; // Reset buffer here too
+    finalBuffer = ""; // Reset history buffer
     document.getElementById('actionBtn').style.display = "none";
     document.getElementById('summarizeBtn').style.display = "none";
 }
