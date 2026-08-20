@@ -1,2 +1,22 @@
+# Sensitive & Environment Files
 .env
+.env.*
+
+# Dependencies
 node_modules/
+
+# Custom Data Folder
+Data/
+
+# Database Files
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS System Files
+.DS_Store
+Thumbs.db
