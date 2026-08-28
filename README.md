@@ -26,5 +26,12 @@ A high-performance Progressive Web App (PWA) designed for universal accessibilit
 3. **Ignite System:** `node server.js`
 4. **Link Access:** Open `http://localhost:5000` in a browser.
 
+## Evaluation
+Located in `/evaluation`:
+* **`incept_timing_test.js`** — a non-invasive browser console script that measures Incept-Sight detection latency and PureVoice recognition latency using `performance.now()`, without modifying any app code or UI.
+* **`incept_timing_results_combined.json`** — collected timing data: 49 on-device object detection samples (mean 239.6 ms) and 16 voice recognition samples (mean 5210.4 ms), after removing a double-logging artifact from the script's event hooks.
+
+These numbers are self-collected on personal devices, not a controlled lab benchmark, and are reported as such in the accompanying paper.
+
 ## Live Demo
 [Incept-Bionic Live Link](https://incept-bionic.vercel.app/)
