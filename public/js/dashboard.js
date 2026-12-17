@@ -273,6 +273,7 @@ function startSpeechRecognition() {
     activeRecognition.lang = 'en-PK';
 
     let buffer = "";
+    let lastCommitted = "";
 
     activeRecognition.onstart = () => {
         isListening = true;
@@ -281,18 +282,25 @@ function startSpeechRecognition() {
     };
 
     activeRecognition.onresult = (event) => {
-        let text = event.results[0][0].transcript.trim();
+        const result = event.results[event.resultIndex];
+        if (!result || !result.isFinal) return;
 
-        if (text) {
-            buffer += text + ". ";
-            buffer = cleanTranscript(buffer);
+        const text = result[0].transcript.trim();
+        if (!text || text.toLowerCase() === lastCommitted.toLowerCase()) return;
 
-            if (logArea) {
-                logArea.innerText = buffer;
-            }
-
-            document.getElementById('summarizeBtn').style.display = "block";
+        if (lastCommitted && text.toLowerCase().startsWith(lastCommitted.toLowerCase())) {
+            buffer = buffer.slice(0, buffer.length - (lastCommitted.length + 2));
         }
+
+        lastCommitted = text;
+        buffer += text + ". ";
+        buffer = cleanTranscript(buffer);
+
+        if (logArea) {
+            logArea.innerText = buffer;
+        }
+
+        document.getElementById('summarizeBtn').style.display = "block";
     };
 
     activeRecognition.onend = () => {
